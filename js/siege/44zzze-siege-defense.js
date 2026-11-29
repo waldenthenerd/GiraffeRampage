@@ -74,9 +74,9 @@ function siegeEnemyTick(e, dt){
     const hit = SIEGE_HIT[e.type] || 1, mine = e.sgHunter && e.sgTgt === s;
     siegeHurt(key, hit, e);
     e.sgCd = mine ? SIEGE_BLD.hunterCd : SIEGE_BLD.hitCd;
-    if (e.type === 'honeybadger'){                                      /* the Sapper blows itself up on the wall */
+    if (e.type === 'honeybadger'){                                      /* the Sapper blows itself up on the wall: it is simply gone, like a Breacher, */
       burstParticles(e.x, e.y, 14, '#FFB070', 220, 5, { glow: true }); addShock(e.x, e.y, 120, 0.3, 0, '#FFB070', { width: 10 });
-      damageEnemy(e, 1e15, { noCrit: true, quiet: true }); return;
+      sfx('boom', 0.1, e.x, e.y); e.hp = 0; e.dead = true; return;     /* with no damage number, and no kill, experience, score or drop for her */
     }
     if (mine){ e.sgHits++; if (e.sgHits >= SIEGE_BLD.hunterHits){ e.sgDone[key] = 1; e.sgHits = 0; e.sgTgt = null; } }
     return;
