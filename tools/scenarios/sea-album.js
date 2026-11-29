@@ -7,6 +7,7 @@
 (function(){
   var out = { errs: [] }; window.addEventListener('error', function(e){ out.errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
   GR.handleAction('splash-go'); Ach.check = function(){ return []; };
+  Save.data.chapter4Complete = true;                                                   /* the Harbor opens after Chapter 4: without it, docking there lands her in the Square */
   function steps(n, dt){ for (var i = 0; i < n; i++) GR.step(dt || 1 / 30); }
   function key(code){ window.dispatchEvent(new KeyboardEvent('keydown', { code: code, key: code, bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code: code, key: code, bubbles: true })); }
   var heard = 0; window.addEventListener('keydown', function(){ heard++; });          /* last in line: it hears a key only when nothing swallowed it */
