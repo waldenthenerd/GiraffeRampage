@@ -74,7 +74,12 @@ function townAutoMx(){
 }
 (function(){
   const uT = updateTown, tE = townEnter, tj = townShowJournal;
-  townEnter = function(){ document.body.classList.toggle('touch', !!Input.hasTouch); Town.autoX = undefined; return tE.apply(this, arguments); };
+  townEnter = function(){
+    document.body.classList.toggle('touch', !!Input.hasTouch); Town.autoX = undefined;
+    const r = tE.apply(this, arguments);
+    _qolPtr = !!Input.mdown; Town.prev.ptr = !!Input.mdown;      /* a finger already down (the tap on the sea's Leave button) is not a fresh tap in town */
+    return r;
+  };
   updateTown = function(dt, frozen){
     let tapped = null;
     const down = !!Input.mdown;
