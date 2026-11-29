@@ -1745,6 +1745,7 @@ sea-album (390x844)|fee:bool
 sea-album (390x844)|fishCap10:bool
 sea-album (390x844)|fishCap:bool
 sea-album (390x844)|fishOpen:bool
+sea-album (390x844)|heldNotTap:bool
 sea-album (390x844)|keysBack2:bool
 sea-album (390x844)|keysBack:bool
 sea-album (390x844)|noBtnInScene:bool
@@ -1783,6 +1784,7 @@ sea-album on the package|fee:bool
 sea-album on the package|fishCap10:bool
 sea-album on the package|fishCap:bool
 sea-album on the package|fishOpen:bool
+sea-album on the package|heldNotTap:bool
 sea-album on the package|keysBack2:bool
 sea-album on the package|keysBack:bool
 sea-album on the package|noBtnInScene:bool
@@ -1821,6 +1823,7 @@ sea-album|fee:bool
 sea-album|fishCap10:bool
 sea-album|fishCap:bool
 sea-album|fishOpen:bool
+sea-album|heldNotTap:bool
 sea-album|keysBack2:bool
 sea-album|keysBack:bool
 sea-album|noBtnInScene:bool

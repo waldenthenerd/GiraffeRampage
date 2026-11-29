@@ -82,12 +82,12 @@ Counted from the files in this folder, with the developer panel included:
 
 | | Files | Lines | Size |
 |---|---|---|---|
-| JavaScript (`js/`) | 246 | 76,053 | 6.35 MiB (6,658,573 bytes) |
+| JavaScript (`js/`) | 246 | 76,058 | 6.35 MiB (6,658,756 bytes) |
 | Styles (`css/`) | 6 | 1,964 | 182 KiB (186,693 bytes) |
 | Page (`index.html`) | 1 | 299 | 15.4 KiB (15,806 bytes) |
-| **Whole game** | **253** | **78,316** | **6.54 MiB (6,861,072 bytes)** |
+| **Whole game** | **253** | **78,321** | **6.54 MiB (6,861,255 bytes)** |
 
-Without the developer panel (`js/dev/45b-dev-panel.js`, which is not shipped to the website): **77,715 lines, 6.50 MiB (6,814,090 bytes)**. Sizes are on disk, unminified and ungzipped. Re-count after big changes; the per-file line counts below are kept in step with this.
+Without the developer panel (`js/dev/45b-dev-panel.js`, which is not shipped to the website): **77,720 lines, 6.50 MiB (6,814,273 bytes)**. Sizes are on disk, unminified and ungzipped. Re-count after big changes; the per-file line counts below are kept in step with this.
 
 ## How the files fit together
 
@@ -242,7 +242,7 @@ Every file starts with `'use strict';` except `00-icons.js`, which was outside s
 | `js/town/44ze-town-runway.js` | 722 | The Old Runway district (always open; far right of town, painted like the homecoming film's airfield), the hangar and plane shop (`planeBuy`, `planePaint`, `townShowHangar`), `flyPlane` (the plane art, her neck through the cockpit), and flight: `Fly` state, the model in `updateFly` (thrust, drag, lift against airspeed, stall, rotation, crash rules, constants in `FV`), `flyCrash` and its rescue scene (`flyDrawCrash`), `flyTakeoff` / `flyLand`, `renderFly` (regions from `flyRegions()`: town, Chapters 1 to 7, 11 after 10, 12 after 11; rings pay a little gold). |
 | `js/town/44zf-town-economy.js` | 334 | Fleet and money sinks: `PLANES`/`CARS`, `planeFleet`/`carFleet` (migrating the single plane and car of older saves), `townShowHangar`/`townShowGarage` as card lists, the oven (`ovenLevel`, `breadCap`, `breadHeal`), Her Home (`HOME_SLOTS`, `homeBuy`, `townShowDecor`; the room paints from `homeData()` and its layer signature `D.sig`) and the gallery (`galData`, `townShowFrame`). |
 | `js/town/44zg-town-activities.js` | 272 | Cafe shift (`townShowCafeGame`), tournament (`townTour`, `townTourRecord`), fishing (`FISH`, extended by `js/sea/44zzv-fishing.js`), post (`townMailToday`, `townMailTake`). |
-| `js/town/44zh-town-qol.js` | 119 | `townLeftText` (HUD), `townHintExact`, `townShowGear`, tap-to-walk (`townAutoMx`) and the `touch` body class. |
+| `js/town/44zh-town-qol.js` | 124 | `townLeftText` (HUD), `townHintExact`, `townShowGear`, tap-to-walk (`townAutoMx`) and the `touch` body class. |
 | `js/town/44zi-town-atmosphere.js` | 228 | `TOWN_AMB` and `townChirp`, footsteps, `townNpcSlot` / `townApplyRoutines` (schedules), `townWeatherType` and `townWeatherFX`, `townAuroraNow`, `flyNightFX`. `Town.fixWeather` / `Town.fixAurora` / `Town.fixHour` fix them for tests. |
 | `js/town/44zj-town-home.js` | 298 | Her Home in detail: `homePaintBase` (window, clock, bed, hooks, souvenir shelf), live pets, `Town.seat` (sit on the sofa/armchair/hammock, lie in the bed), `homeInteract` (pet, parrot, goldfish, lamp, plant, window), first pet of the day gives 5 gems. |
 | `js/town/44zk-town-interiors2.js` | 443 | Interiors redrawn: `IV_KINDS` (door, counter, oven, table, bar, turntable, tool bench, shelves, mirror, mannequins, cases, statue, cabinets, score board, camera, sofa, fireplace/stove, bed) and `IV_ROOMS` (each room's wall furniture, curtains, baseboard). Rule: everything stands on the floor or hangs from something visible. `townBuildingX`, `townPropX` (statue) and `townRoomProps` wrappers. |

@@ -37,6 +37,14 @@
       Input.mdown = false; GR.step(1 / 60); Input.mdown = true; GR.step(1 / 60); Input.mdown = false;
       out.tapLeaves = !Sea.on && G.state === 'town' && Town.d === 'harbour';
     }
+    /* the finger that tapped Leave is not a tap in town as well: arriving with it still down, over a door, she stays put (it used to walk her
+       off, or through the door, depending on who stood nearby, which made tapLeaves fail now and then) */
+    townEnter('harbour', 1100, 1); Input.mdown = false; GR.step(1 / 60);
+    var hb = TOWN_DIST.harbour.b.filter(function(q){ return q.act || q.to; }).sort(function(p, q){ return Math.abs(p.x - 1100) - Math.abs(q.x - 1100); })[0];
+    Input.mdown = true; townEnter('harbour', 1100, 1);
+    if (hb){ Input.sx = (hb.x - Town.camX) * townView().sc; Input.sy = G.H / 2; }
+    GR.step(1 / 60); out.heldNotTap = !!hb && Town.d === 'harbour' && Town.autoX === undefined && !Town.panel && G.state === 'town';
+    Input.mdown = false; GR.step(1 / 60);
     sail(); sink(); GR.render(); out.noBtnInScene = Sea.leaveBtn === null; seaArrive('harbour');
 
     /* 3 a controller */
@@ -93,7 +101,7 @@
     } finally { if (dev) window.handleDebugAction = hd; }
     out.panelBack = !dev || typeof handleDebugAction === 'function';
   } catch (e) { out.errs.push('threw: ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')); }
-  var need = ['sail', 'sink', 'fee', 'escEarly', 'escSkips', 'towed', 'keysBack', 'sink2', 'arriveSettles', 'keysBack2', 'sail3', 'btn', 'slideStays', 'tapLeaves', 'noBtnInScene',
+  var need = ['sail', 'sink', 'fee', 'escEarly', 'escSkips', 'towed', 'keysBack', 'sink2', 'arriveSettles', 'keysBack2', 'sail3', 'btn', 'slideStays', 'tapLeaves', 'heldNotTap', 'noBtnInScene',
     'padStart', 'padB', 'fishOpen', 'padBFishing', 'blurThrottle', 'blurDrifts', 'fishCap', 'crabCap', 'fishCap10', 'cornCap', 'bookKeeps', 'bookClamp', 'bookEmpty',
     'devStats', 'devAlbumStats', 'playerNoStats', 'playerOpenNoStats', 'playerAlbumNoStats', 'panelBack'];
   out.failed = need.filter(function(k){ return out[k] !== true; });
