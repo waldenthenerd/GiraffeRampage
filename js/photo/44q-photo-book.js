@@ -4,8 +4,9 @@
 /* ========================= 44q. THE ALBUM BOOK ========================= */
 /* Everything is HTML and CSS (see the .book rules in polish.css); the photos are small canvases painted from the saved codes in
    Save.data.album (44p-photo-share.js). Four photos to a page, eight to a spread, six spreads for the full 48. BOOK.open is whether
-   the cover is open, BOOK.s the spread on show. A page turn is a "leaf" laid over half the book that rotates in 3D: the leaf's front
-   is the page being turned away, its back is the page arriving, and under it the book already shows the new far page. */
+   the cover is open, BOOK.s the spread on show (put back in range each time the book is shown, as photos may have been deleted since).
+   A page turn is a "leaf" laid over half the book that rotates in 3D: the leaf's front is the page being turned away, its back is the
+   page arriving, and under it the book already shows the new far page. */
 const BOOK = { open: false, s: 0, busy: false };
 const BOOK_TH = {};                                                        /* code -> 320 x 180 canvas, kept for the visit */
 const BOOK_PER_PAGE = 4;
@@ -100,6 +101,7 @@ function bookRender(mode, s, controlsAfter){
 function showBook(){
   G.state = 'help'; G.attract = true; G.subScreen = 'photobook';
   BOOK.busy = false;
+  BOOK.s = Math.max(0, Math.min(BOOK.s | 0, bookSpreads() - 1));          /* photos deleted since she last looked: open on a spread that still has pages */
   const n = photoAlbum().length;
   setOverlay(
     '<div class="panel slab wide" style="max-width:980px">' +

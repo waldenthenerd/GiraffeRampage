@@ -80,13 +80,13 @@ add1(){ case "$timed" in *" $3 "*) [ -z "$2" ] && { printf '%s|%s|%s|%s\n' "$1" 
 parts=" domes:2 island:3 tower:3 siege:2 fort:3 sky-chase:3 "
 add(){ local n="${parts#* $3:}"; [ "$n" = "$parts" ] && { add1 "$@"; return; }; n="${n%% *}"
   for i in $(seq 1 "$n"); do add1 "$1 (part $i of $n)" "$2" "$3" "${4:+$4 }--params part=$i/$n"; done; }
-onpkg="gear-oldsave town-layers domes tower siege fort island camp late-polish music jukebox"   # also run on the joined and minified copy
+onpkg="gear-oldsave town-layers domes tower siege fort island camp late-polish music jukebox sea-album"   # also run on the joined and minified copy
 for s in domes sky-chase island siege tower fort together; do add "$s" "" "$s"; done
 add "ship-check on the package" "$pkg" ship-check
 add "challenge-builder" "" challenge-builder
 add "challenge-builder (390x844)" "" challenge-builder "--touch --w 390 --h 844"
 add "challenge-builder (844x390)" "" challenge-builder "--touch --w 844 --h 390"
-for s in gear-oldsave trinket-ui wheel-spotted ants-page ants-engineer upgrades-page nav-pages review-fixes oldsave-deep save-gr3 npc-voices gear-spotted perf-cache save-erase gold-bank achievements gags fishing fishing-fight input-choice town-layers wheels intel uni-bank uni-slides ui-pass enemy-detail enemy-motion scenery-detail minimap camp late-polish sea-chart runreport-gear preview-trail aurora-buff compare-panel-triage music jukebox town-choices particles gadgets town-detail addons monkey-hat speedrun local-addons menu-pass render-speed; do add "$s" "" "$s"; done
+for s in gear-oldsave trinket-ui wheel-spotted ants-page ants-engineer upgrades-page nav-pages review-fixes oldsave-deep save-gr3 npc-voices gear-spotted perf-cache save-erase gold-bank achievements gags fishing fishing-fight input-choice town-layers wheels intel uni-bank uni-slides ui-pass enemy-detail enemy-motion scenery-detail minimap camp late-polish sea-chart runreport-gear preview-trail aurora-buff compare-panel-triage music jukebox town-choices particles gadgets town-detail addons monkey-hat speedrun local-addons menu-pass render-speed sea-album; do add "$s" "" "$s"; done
 add "films (all 27 films)" "" film-sheet '--params kind=all'
 add "phone-pass (390x844)" "" phone-pass "--touch --w 390 --h 844"
 add "uni-slides (390x844)" "" uni-slides "--touch --w 390 --h 844"
@@ -95,6 +95,7 @@ add "menu-pass (1280x720)" "" menu-pass "--w 1280 --h 720 --scale 1"
 add "menu-pass (390x844)" "" menu-pass "--touch --w 390 --h 844"
 add "menu-pass (844x390)" "" menu-pass "--touch --w 844 --h 390"
 add "phone-pass (844x390)" "" phone-pass "--touch --w 844 --h 390"
+add "sea-album (390x844)" "" sea-album "--touch --w 390 --h 844"
 for s in $onpkg; do add "$s on the package" "$pkg" "$s"; done
 
 # --only / --changed: keep the checks that match

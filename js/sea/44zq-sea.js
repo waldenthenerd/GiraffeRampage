@@ -5,7 +5,9 @@
    2 SAILING (G.state 'sail'): a top-down sea of 6000 x 6000 units. A and D turn, W and S are the throttle (S goes below zero to reverse).
      Depth is a noise field with islands blended in: deep water, open water, shallows (slow the boat), sand, grass, forest, rocks and reefs
      (both bump and stop it). Foam, waves, seaweed, coral, palms and a lighthouse are drawn on top; floating barrels pay gold or gems, glinting
-     shoals give a fish. Rain, fog and storms (the town's weather clock) change the picture and the handling.
+     shoals give a fish. Rain, fog and storms (the town's weather clock) change the picture and the handling. Leaving early (seaLeave) is Esc,
+     the Leave button under the compass (a finger or the mouse) or Start or B on a controller: back to the harbor. Losing the window's focus
+     zeroes the throttle, so the boat drifts to a stop instead of sailing on alone.
    3 THE MAP: a corner map reveals the sea around the boat as it sails and is kept between trips (Save.data.town.sea.map: one character per
      100 units, 60 x 60).
    4 DRIFTWOOD COVE (district 'isle', not in TOWN_IDS): dock beside its pier at the island's south shore. Brine sells fish and Pearl sells crab.
@@ -19,7 +21,7 @@ const BOATS = [
   { id: 'speedboat', name: 'Speedboat', price: 190000, vmax: 255, acc: 1.3, turn: 1.9, loot: 34, col: '#4DA0D8', desc: 'Very fast. Mind the reefs.' }
 ];
 const BOAT_BY_ID = {}; BOATS.forEach(function(b){ BOAT_BY_ID[b.id] = b; });
-const Sea = { on: false, x: 0, y: 0, h: 0, v: 0, thr: 0, t: 0, shake: 0, trail: [], loot: [], shoals: [], seen: null, seenN: 0, saveT: 0, dockT: 0, bump: 0, from: 'harbour', pop: null, prev: {} };
+const Sea = { on: false, x: 0, y: 0, h: 0, v: 0, thr: 0, t: 0, shake: 0, trail: [], loot: [], shoals: [], seen: null, seenN: 0, saveT: 0, dockT: 0, bump: 0, from: 'harbour', pop: null, prev: {}, leaveBtn: null, ptrWas: false };
 const Fish = { cd: 0, on: 0 }, Crab = { cd: 0, on: 0 };
 
 /* ---- the save ---- */
@@ -384,8 +386,16 @@ function renderSea(ctx){
   ctx.fillStyle = '#E8D8B0'; ctx.font = '600 11px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.fillText('THROTTLE  ' + Math.round(Sea.thr * 100) + '%   SPEED  ' + Math.round(Math.abs(Sea.v) / 4), gx, gy - 4);
   ctx.save(); ctx.translate(W - 44 * s, 62 * s); ctx.fillStyle = 'rgba(14,10,8,.6)'; ctx.beginPath(); ctx.arc(0, 0, 26 * s, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(242,179,61,.5)'; ctx.stroke();
   ctx.fillStyle = '#E8D8B0'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -14 * s); ctx.rotate(Sea.h + Math.PI / 2); ctx.fillStyle = '#FF6A5A'; ctx.beginPath(); ctx.moveTo(0, -18 * s); ctx.lineTo(-5 * s, 4 * s); ctx.lineTo(5 * s, 4 * s); ctx.fill(); ctx.restore();
+  /* Leave: under the compass, like the plane's (not while a shark scene plays: any tap skips that) */
+  Sea.leaveBtn = null;
+  if (!Sea.sunk){
+    const lw = 100 * s, lh = 34 * s, lx = W - 10 - lw, ly = 96 * s;
+    ctx.fillStyle = 'rgba(14,10,8,.62)'; ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, 8); ctx.fill(); ctx.strokeStyle = 'rgba(242,179,61,.5)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#FFF6E0'; ctx.font = 'bold ' + Math.round(12.5 * s) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(Input.hasTouch ? 'Leave' : Input.padUsed ? 'Leave (B)' : 'Leave (Esc)', lx + lw / 2, ly + lh / 2 + 4.5 * s);
+    Sea.leaveBtn = { x: lx, y: ly, w: lw, h: lh };
+  }
   seaDrawMap(ctx, W, H, s);
-  if (Sea.t < 9) miniText(ctx, Input.hasTouch ? 'Hold a finger where you want to sail.' : 'W / S: throttle  ·  A / D: turn  ·  Slow down by a dock to land  ·  Esc: back to the harbor', W / 2, H - 16 * s, 13 * s, '#FFF6E0', 'center', false);
+  if (Sea.t < 9) miniText(ctx, Input.hasTouch ? 'Hold a finger where you want to sail.  ·  Leave: back to the harbor' : Input.padUsed ? 'Stick: throttle and turn  ·  Slow down by a dock to land  ·  Start or B: back to the harbor' : 'W / S: throttle  ·  A / D: turn  ·  Slow down by a dock to land  ·  Esc: back to the harbor', W / 2, H - 16 * s, 13 * s, '#FFF6E0', 'center', false);
   drawFade(ctx);
 }
 
@@ -394,7 +404,7 @@ function seaStart(from){
   if (!boatOwned()) return;
   const d = SEA_DOCKS[from];
   Town.car = false; Town.hold = false; Town.panel = false; if (typeof townCloseDialog === 'function') townCloseDialog(true);
-  Sea.on = true; Sea.from = from; Sea.x = d.wx + Math.cos(d.ang) * 70; Sea.y = d.wy + Math.sin(d.ang) * 70; Sea.h = d.ang; Sea.v = 0; Sea.thr = 0; Sea.t = 0; Sea.shake = 0; Sea.trail = []; Sea.dockT = -2; Sea.pop = null; Sea.nearDock = '';
+  Sea.on = true; Sea.from = from; Sea.x = d.wx + Math.cos(d.ang) * 70; Sea.y = d.wy + Math.sin(d.ang) * 70; Sea.h = d.ang; Sea.v = 0; Sea.thr = 0; Sea.t = 0; Sea.shake = 0; Sea.trail = []; Sea.dockT = -2; Sea.pop = null; Sea.nearDock = ''; Sea.leaveBtn = null; Sea.ptrWas = !!Input.mdown;
   seaScatter(); seaMapLoad(); Sea.seenN = 0; for (let i = 0; i < Sea.seen.length; i++) if (Sea.seen[i]) Sea.seenN++;
   const t = townData(); t.n.sails = (t.n.sails | 0) + 1; Save.write();
   G.state = 'sail'; G.attract = false; G.subScreen = ''; G.townReturn = false;
@@ -407,6 +417,12 @@ function seaArrive(where){
   Sea.on = false; seaMapSave();
   const t = townData(); t.n.seaDock = (t.n.seaDock | 0) + 1; Save.write();
   if (where === 'isle') townEnter('isle', 260, 1); else townEnter('harbour', 1100, 1);
+}
+/* leaving early, back to the harbor: Esc, the Leave button, or Start or B on a controller (44zt-sea-deep.js makes it skip a shark scene instead) */
+function seaLeave(){
+  if (!Sea.on || G.state !== 'sail') return false;
+  try { SFX.click(); } catch (e) {}
+  seaArrive('harbour'); return true;
 }
 function updateSea(dt){
   dt = Math.min(dt, 0.05); Sea.t += dt; G.time += dt;
@@ -472,14 +488,35 @@ function updateSea(dt){
 }
 (function(){
   const st = step, rn = render;
-  step = function(dt){ if (Sea.on && G.state === 'sail') updateSea(dt); return st(dt); };
+  step = function(dt){
+    if (Sea.on && G.state === 'sail'){
+      updateSea(dt);
+      const down = !!Input.mdown, tap = down && !Sea.ptrWas, b = Sea.leaveBtn; Sea.ptrWas = down;      /* a fresh press on Leave, not a held finger sliding onto it */
+      if (tap && b && Input.sx >= b.x && Input.sx <= b.x + b.w && Input.sy >= b.y && Input.sy <= b.y + b.h) seaLeave();
+    }
+    return st(dt);
+  };
   render = function(){
     if (Sea.on && G.state === 'sail'){ const ctx = CTX; if (!ctx) return; ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = STAGE_BG; ctx.fillRect(0, 0, G.W, G.H); renderSea(ctx); return; }
     return rn.apply(this, arguments);
   };
   window.addEventListener('keydown', function(e){
-    if (e.code === 'Escape' && Sea.on && G.state === 'sail'){ e.preventDefault(); e.stopPropagation(); seaArrive('harbour'); }
+    if (e.code === 'Escape' && Sea.on && G.state === 'sail'){ e.preventDefault(); e.stopPropagation(); seaLeave(); }
   }, true);
+  /* away from the window, the boat must not sail on by itself: the throttle goes to zero and it drifts to a stop */
+  const idle = function(){ if (Sea.on && G.state === 'sail') Sea.thr = 0; };
+  window.addEventListener('blur', idle);
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) idle(); });
+  /* a controller: Start or B leaves. Only a press that starts at sea: B that closes the fishing panel (41-qol.js) must not then leave the sea too */
+  const pp = Pad.poll; let pv = false;
+  Pad.poll = function(dt){
+    const was = G.state, r = pp.apply(this, arguments);
+    const g = navigator.getGamepads ? Array.prototype.find.call(navigator.getGamepads(), function(x){ return x && x.connected; }) : null;
+    const btn = function(i){ const x = g && g.buttons[i]; return !!(x && (x.pressed || x.value > 0.5)); }, now = btn(9) || btn(1);
+    if (now && !pv && was === 'sail' && Sea.on && G.state === 'sail') seaLeave();
+    pv = now;
+    return r;
+  };
 })();
 
 /* ---- fish and crab in a run ---- */
@@ -736,7 +773,7 @@ function seaShop(kind, title, blurb, effect){
   const s = seaData(), price = seaPrice(kind), gold = goldInt(Save.data.gold), room = seaCap(kind) - s[kind];
   const btn = function(n){ const c = price * Math.min(n, Math.max(1, room)); return '<button class="bpbtn" data-a="town-sea-' + kind + '-' + n + '"' + (room <= 0 || gold < price * Math.min(n, room) ? ' disabled' : '') + '>Buy ' + n + '<small>' + fmt(c) + ' gold</small></button>'; };
   townPanelT('bakery', '<div class="tp-title">' + title + '</div><p class="bp">' + blurb + '</p>' +
-    '<div class="spec"><div><span>In your satchel</span><b>' + s[kind] + ' of 10</b></div><div><span>Price</span><b>' + fmt(price) + ' gold each</b></div><div><span>' + effect[0] + '</span><b>' + effect[1] + '</b></div><div><span>Key in a run</span><b>' + keyName(keyOf(kind)) + '</b></div></div>' +
+    '<div class="spec"><div><span>In your satchel</span><b>' + s[kind] + ' of ' + seaCap(kind) + '</b></div><div><span>Price</span><b>' + fmt(price) + ' gold each</b></div><div><span>' + effect[0] + '</span><b>' + effect[1] + '</b></div><div><span>Key in a run</span><b>' + keyName(keyOf(kind)) + '</b></div></div>' +
     '<div class="bprow">' + btn(1) + btn(5) + btn(seaCap(kind)) + '</div><div class="stock">' + fmt(gold) + ' gold</div>', { w: 580 });
 }
 function townShowFishShop(){ seaShop('fish', 'BRINE’S FISH STALL', 'Fresh from the cove. Eat one in a run and it heals you steadily for a while. Sail through glinting shoals at sea for free ones.', ['Heals', '15% over 15 s (cooldown 45 s)']); }

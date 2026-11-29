@@ -18,7 +18,9 @@
    Those lists (PHOTO_FX, BESTIARY_ORDER, ACC_ITEMS, the scenes) may only ever be added to at the end, or old codes would change meaning.
    Both versions are read. Her look travels with the photo and is shown as it was shared, even if it is not won on this save.
    Creatures are different: one that has not been discovered in the Bestiary is left out, and a popup says which chapters to finish.
-   PHOTO.look holds a shared look (null = her own, live). The album (Save.data.album) keeps up to 48 codes with the time they were saved. */
+   PHOTO.look holds a shared look (null = her own, live). The album (Save.data.album) keeps up to 48 codes with the time they were saved.
+   The packing numbers (a code's length against plain JSON, and the album's total) are for whoever works on the game: they show only with
+   the testing panel loaded (photoShowStats), which the website never has. */
 PHOTO.look = null; PHOTO.code = ''; PHOTO.delAsk = -1;
 const PHOTO_ALBUM_MAX = 48;
 const PHOTO_THUMBS = {};                                                  /* code -> small canvas, kept for the visit */
@@ -173,7 +175,8 @@ function photoFromCode(text){
   });
   return { ok: true, state: st, left: st.left, data: data };
 }
-/* how much shorter the packed code is than the plain JSON one */
+/* how much shorter the packed code is than the plain JSON one: developer numbers, not for players */
+function photoShowStats(){ return typeof handleDebugAction === 'function'; }
 function photoSizeNote(code, data){
   const j = photoJsonCode(data).length, n = code.length, pct = Math.round((1 - n / j) * 100);
   return 'Code length: ' + n + ' characters. The plain JSON form of this photo would be ' + j + ' (' + pct + '% shorter, ' + (j / n).toFixed(1) + ' times smaller).';
@@ -213,12 +216,13 @@ function photoAlbum(){
 }
 function photoAlbumHTML(){
   const a = photoAlbum();
-  let packed = 0, plain = 0;
-  a.forEach(function(e){ const r = photoFromCode(e.c); packed += e.c.length; if (r.ok) plain += photoJsonCode(r.data).length; });
   let h = '<div class="sub" style="margin:2px 0 6px">' + a.length + ' of ' + PHOTO_ALBUM_MAX + ' photos saved. ' +
     '<button class="pchip" data-a="ward-photo-albsave"' + (a.length >= PHOTO_ALBUM_MAX ? ' disabled' : '') + '>Save this photo to the album</button></div>';
-  if (a.length) h += '<div class="sub" style="margin:0 0 6px;font-size:12px">The album keeps ' + packed + ' characters of data. As plain JSON it would be ' + plain + ' (' + Math.round((1 - packed / Math.max(1, plain)) * 100) + '% shorter).</div>';
-  else h += '<div class="sub">Nothing here yet. Set up a photo and press the button above to keep it.</div>';
+  if (a.length && photoShowStats()){
+    let packed = 0, plain = 0;
+    a.forEach(function(e){ const r = photoFromCode(e.c); packed += e.c.length; if (r.ok) plain += photoJsonCode(r.data).length; });
+    h += '<div class="sub" style="margin:0 0 6px;font-size:12px">The album keeps ' + packed + ' characters of data. As plain JSON it would be ' + plain + ' (' + Math.round((1 - packed / Math.max(1, plain)) * 100) + '% shorter).</div>';
+  } else if (!a.length) h += '<div class="sub">Nothing here yet. Set up a photo and press the button above to keep it.</div>';
   h += '<div class="albgrid">';
   a.forEach(function(e, i){
     const when = new Date(e.t || 0).toLocaleDateString();
@@ -266,7 +270,7 @@ function photoApply(res, srcText){
       '<div class="photoshare">' +
         '<div class="sub" style="margin:0 0 4px">Share: press <b>Get code</b> and send the code to a friend, or paste a friend’s code below and press <b>Open</b>. They can move everything and share it again.</div>' +
         '<textarea id="photoCode" rows="2" spellcheck="false" placeholder="Photo code" aria-label="Photo code"></textarea>' +
-        '<div class="sub" id="photoStats" style="margin:2px 0;font-size:12px;min-height:16px"></div>' +
+        (photoShowStats() ? '<div class="sub" id="photoStats" style="margin:2px 0;font-size:12px;min-height:16px"></div>' : '') +
         '<div class="pchips"><button class="pchip" data-a="ward-photo-getcode">Get code</button><button class="pchip" data-a="ward-photo-opencode">Open</button>' +
           (PHOTO.look ? '<button class="pchip" data-a="ward-photo-ownlook">Use my own colors and outfit</button>' : '') + '</div>' +
         (PHOTO.look ? '<div class="sub" style="margin:2px 0;font-size:12px">Showing the outfit from the shared photo.</div>' : '') +
