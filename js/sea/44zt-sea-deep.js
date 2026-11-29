@@ -9,8 +9,10 @@
    cutscene follows (the shark breaches over the boat, planks scatter, she floats on a life ring, a rescue boat comes in from the open sea, takes
    her aboard and tows her home to the Harbor). The boat itself is salvaged, so it is never lost for good, but the repair costs 5% of its price
    (as much as she has, never more). Sailing 120 units past the map's edge is the same as a bite. Fast boats can outrun a stalking shark
-   (stalk 170) but not a lunge (340). Skip the scene with any key or a click after two seconds. Esc does the same while it plays.
-   Hooks: updateSea, seaDrawFeatures, seaDrawBoat, renderSea, seaMapColour, seaStart (all wrapped).
+   (stalk 170) but not a lunge (340). Skip the scene with any key or a click after two seconds. Esc, the Leave button and a controller's Start
+   or B (seaLeave) do the same while it plays: they skip it, never leave the sea without the tow and the bill. Anything that docks her while
+   the scene is still running (seaArrive) finishes it the same way, fee and all, and the scene's own keys only listen while she is at sea.
+   Hooks: updateSea, seaDrawFeatures, seaDrawBoat, renderSea, seaMapColour, seaStart, seaLeave, seaArrive (all wrapped).
    ============================================================================================================================= */
 (function(){
   const DEEP = 0.4;
@@ -65,8 +67,13 @@
     if (S.t > 9.4) finishSunk();
   }
   window.seaSkipSunk = function(){ if (Sea.sunk && Sea.sunk.t > 2 && Sea.sunk.t < 8){ Sea.sunk.t = 8; return true; } return false; };
-  window.addEventListener('keydown', function(e){ if (!Sea.sunk) return; e.preventDefault(); e.stopImmediatePropagation(); seaSkipSunk(); }, true);
-  window.addEventListener('pointerdown', function(){ if (Sea.sunk) seaSkipSunk(); }, true);
+  const playing = function(){ return !!Sea.sunk && Sea.on && G.state === 'sail'; };
+  window.addEventListener('keydown', function(e){ if (!playing()) return; e.preventDefault(); e.stopImmediatePropagation(); seaSkipSunk(); }, true);
+  window.addEventListener('pointerdown', function(){ if (playing()) seaSkipSunk(); }, true);
+  const sl = seaLeave;
+  seaLeave = function(){ if (Sea.sunk){ seaSkipSunk(); return false; } return sl.apply(this, arguments); };       /* mid-scene, leaving means skipping */
+  const sa = seaArrive;
+  seaArrive = function(where){ if (Sea.sunk && !Sea.sunk.done){ finishSunk(); return; } return sa.apply(this, arguments); };       /* finishSunk docks her itself */
 
   const us = updateSea;
   updateSea = function(dt){

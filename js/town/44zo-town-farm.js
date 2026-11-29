@@ -451,7 +451,7 @@ function townShowCornShop(){
   const btn = function(n){ const cost = price * Math.min(n, room); return '<button class="bpbtn" data-a="town-farm-buycorn-' + n + '"' + (room <= 0 || gold < cost ? ' disabled' : '') + '>Buy ' + n + '<small>' + fmt(price * Math.min(n, Math.max(1, room))) + ' gold</small></button>'; };
   townPanelT('bakery', '<div class="tp-title">HOLLIS’S CORN STAND</div>' +
     '<p class="bp">Sweet yellow corn, picked this morning. Eat one in a run: <b>+15% speed for 60 seconds</b>, and you can eat the next one the moment it wears off.</p>' +
-    '<div class="spec"><div><span>In your satchel</span><b>' + f.corn + ' of ' + CORN_CAP + '</b></div><div><span>Price</span><b>' + fmt(price) + ' gold each</b></div><div><span>Key in a run</span><b>' + keyName(keyOf('corn')) + '</b></div></div>' +
+    '<div class="spec"><div><span>In your satchel</span><b>' + f.corn + ' of ' + cornCap() + '</b></div><div><span>Price</span><b>' + fmt(price) + ' gold each</b></div><div><span>Key in a run</span><b>' + keyName(keyOf('corn')) + '</b></div></div>' +
     '<div class="bprow">' + btn(1) + btn(5) + btn(cornCap()) + '</div><div class="stock">' + fmt(gold) + ' gold</div>', { w: 560 });
 }
 function townShowBarn(){
