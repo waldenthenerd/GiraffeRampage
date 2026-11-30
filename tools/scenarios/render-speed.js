@@ -56,9 +56,12 @@ try {
   var pat = SCEN.patches.length ? SCEN.patches[0].spr : null;
   out.cachesCpu = !pat || cpu(pat);                                   /* the ground patches too: drawn onto the screen again and again and never changed, so kept where the CPU can read them */
 
-  /* 4. the governor: it counts the menu, decides sooner when frames are slow, and steps two at a time when they are very slow */
+  /* 4. the governor: it does not count the menu, decides sooner when frames are slow, and steps two at a time when they are very slow */
   var saveState = G.state, saveAtt = G.attract; Settings.autoPerf = true;
-  Perf.reset(); Perf.sinceChange = 99; G.state = 'menu'; G.attract = true;
+  Perf.reset(); Perf.sinceChange = 99; G.state = 'menu'; G.attract = false;
+  for (i = 0; i < 120; i++) Perf.cost(60, 1 / 30);
+  out.menuNotCounted = Perf.idx === 0;                        /* the main menu is never timed, however slow */
+  Perf.reset(); Perf.sinceChange = 99; G.state = 'playing'; G.attract = false;
   for (i = 0; i < 29; i++) Perf.cost(50, 1 / 30);
   out.noEarlyStep = Perf.idx === 0;                            /* 29 frames of 50 ms are not yet a second and a half of work */
   Perf.cost(50, 1 / 30);
@@ -70,7 +73,7 @@ try {
   Perf.reset(); Perf.sinceChange = 99; G.state = 'shop';
   for (i = 0; i < 120; i++) Perf.cost(60, 1 / 30);
   out.shopNotCounted = Perf.idx === 0;
-  Perf.reset(); Perf.sinceChange = 99; G.state = 'menu';
+  Perf.reset(); Perf.sinceChange = 99; G.state = 'playing';
   for (i = 0; i < 90; i++) Perf.cost(25, 1 / 30);
   out.slowOneStep = Perf.idx === 1;                            /* just over the line: one step, as before */
   Perf.reset(); G.state = saveState; G.attract = saveAtt;
