@@ -22,6 +22,10 @@ addonSet('challenges', true);
   /* the Copy button packs after a short wait (timers do not run in this test page), so the scenario makes the same code the same way */
   function await_share(){var v=GRChallengeData.validate(JSON.parse(JSON.stringify(GRChallengeUI.level())));find('#cbCode').value=GRChallengeData.shareCode(v);}
   function returnToBuilder(){var b=Array.from(document.querySelectorAll('#challengePlay button')).find(function(n){return n.textContent==='Back to builder';});if(!b)throw Error('No play return button');b.click();}
+  /* the workshop's and the playtest's own controller loops are held here and run by hand (the test page's animation frames are throttled) */
+  var realRaf=window.requestAnimationFrame,realPads=navigator.getGamepads,loops=[],loopId=1e6;
+  window.requestAnimationFrame=function(f){if(f&&(f.name==='padTick'||/pollPad\(\)/.test(String(f)))){loops.push(f);return ++loopId;}return realRaf.call(window,f);};
+  function pump(n){for(var k=0;k<(n||1);k++){var q=loops.splice(0);q.forEach(function(f){f(performance.now());});}}
   try{
     GR.showMenu();document.querySelector('[data-a="challenge-open"]').click();
     check('menu opens modal',document.querySelector('#challengeBuilder').open);
@@ -165,6 +169,26 @@ addonSet('challenges', true);
     click('play');var hunted=GRChallengePlay.advance(60);check('hunt playtest ends',hunted.ended);returnToBuilder();
     ['moat','crates','gauntlet'].forEach(function(name){click('layout-'+name);check('new layout '+name,find('#cbNotice').textContent.includes('Applied layout recipe'));});
     var wavesBefore=document.querySelectorAll('#challengeBuilder .cb-wave').length;click('preset-trickle');click('preset-surround');click('preset-guard');check('new wave presets append',document.querySelectorAll('#challengeBuilder .cb-wave').length===wavesBefore+3);
+    /* the ninth polish review: the real heal size in the help, Enter in a playtest, and the controller opening the workshop and leaving a playtest */
+    importLevel(GRChallengeData.defaults());edit('loadout','ranger');edit('modifiers.playerHp','1.5');edit('modifiers.healAmount','40');
+    check('heal help shows the real size',document.querySelector('#challengeBuilder').textContent.includes('Heal pickups restore 40% health (up to 48 of 120)'));
+    var menuWas={state:G.state,attract:G.attract};click('play');
+    var key=function(t,k){t.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:k,bubbles:true,cancelable:true}));t.dispatchEvent(new KeyboardEvent('keyup',{key:k,code:k,bubbles:true,cancelable:true}));};
+    key(document.querySelector('#challengePlay canvas'),'Enter');key(document.body,'Enter');
+    check('Enter in a playtest starts no run',G.state===menuWas.state&&G.attract===menuWas.attract&&!!document.querySelector('#challengePlay'));
+    returnToBuilder();
+    var fakePad={connected:true,axes:[0,0,0,0],buttons:[]};for(var bi=0;bi<17;bi++)fakePad.buttons.push({pressed:false,value:0});
+    var hold=function(i,on){fakePad.buttons[i].pressed=on;fakePad.buttons[i].value=on?1:0;};
+    navigator.getGamepads=function(){return [fakePad];};
+    GRChallengeUI.close();pump();hold(0,true);GRChallengeUI.open();pump(3);
+    check('A that opens the workshop does not close it',GRChallengeUI.isOpen());hold(0,false);pump();
+    click('play');pump(2);
+    hold(1,true);pump();check('B pauses a playtest',!!document.querySelector('#challengePlay')&&GRChallengePlay.snapshot().paused);hold(1,false);pump();
+    hold(0,true);pump();check('A resumes a paused playtest',!!GRChallengePlay.snapshot()&&!GRChallengePlay.snapshot().paused);hold(0,false);pump();
+    hold(9,true);pump();hold(9,false);pump();hold(1,true);pump();
+    check('B from the pause goes back to the builder',!document.querySelector('#challengePlay')&&GRChallengeUI.isOpen());
+    pump(3);check('that B does not close the builder too',GRChallengeUI.isOpen());hold(1,false);pump();
+    navigator.getGamepads=realPads;
     if(QA.params.view==='options'){find('#cbTemplates').value=String(GRChallengeData.templates.findIndex(function(t){return t.name===(QA.params.t||'Crate yard');}));click('template');click('tab-arena');find('#cbCanvas').scrollIntoView({block:'center'});}
     if(QA.params.view==='showcase'){
       var decorated=GRChallengeData.templates.findIndex(function(t){return t.level.objects.some(function(o){return o.kind==='tree'||o.kind==='banner';});});
@@ -179,7 +203,7 @@ addonSet('challenges', true);
     if(window.GRChallengePlay)GRChallengePlay.stop();
     if(previous===null)localStorage.removeItem(libraryKey);else localStorage.setItem(libraryKey,previous);
     if(previousRecords===null)localStorage.removeItem(recordsKey);else localStorage.setItem(recordsKey,previousRecords);
-    window.confirm=realConfirm;
+    window.confirm=realConfirm;navigator.getGamepads=realPads;window.requestAnimationFrame=realRaf;pump();
     if(!document.querySelector('#challengeBuilder')?.open)GRChallengeUI.open();
   }
   out.addonOff=addonOff;Object.keys(addonOff).forEach(function(k){if(!addonOff[k])out.failed.push('add-on off: '+k);});
