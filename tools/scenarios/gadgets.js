@@ -3,7 +3,7 @@
    and its chapter, costs gold or gems, and is paid for once. The street: Volt & Co., the Post Office and the Newsstand stand on Market Street with nothing under them, the room
    and its counter open the shop. The phone: P and the HUD button open it, an app list by tier, Blocks and Neck Snake play (keys, score, a best that pays gems, Again at game over,
    a controller that plays rather than moves the focus), Run starts a run as the menu does (a chapter's opening film first), Mail and News open. The earbuds are what play the phone's song: town only at first, menus and runs at Pods Plus, shuffle at Pods Max, off while the jukebox plays or
-   when they are out. The café menu: a dish per chapter, eaten before a run it boosts that run's stats once. Mail: a letter per chapter, its gift taken once. News: a paper a
+   when they are out. The café menu: a dish per chapter, eaten before a run it boosts that run's stats once (a continued run keeps it; the menu or an Air Chase afterwards does not), and the bar's shift starts from it. Mail: a letter per chapter, its gift taken once. News: a paper a
    day with a task that pays once. Photo: new filters and frames draw, and are locked until the kit is bought. Torch and goggles widen the light of a run's night.
    Picture: --params "view=shop|room|phone|news|mail|menu|street". */
 (function(){
@@ -100,8 +100,8 @@
     var heard = jbHeard(); heard.town = 1; heard.menu = 1; heard.savanna = 1; Save.data.gad.song = ''; Save.data.gad.own.buds = 1; Save.data.gad.on.buds = 1; G.state = 'town';
     act('town-ph-song-savanna'); check('songChosen', gadData().song === 'savanna');
     Music.refresh(); check('budsPlayTown', Music.want.theme === 'savanna' && phBudsPlay());
-    G.state = 'menu'; Music.refresh(); check('podsNotInMenu', !phBudsPlay() && Music.want.theme !== 'savanna');
-    Save.data.gad.own.buds = 2; Music.refresh(); check('podsPlusMenu', phBudsPlay() && Music.want.theme === 'savanna');
+    G.state = 'menu'; G.attract = true; Music.refresh(); check('podsNotInMenu', !phBudsPlay() && Music.want.theme !== 'savanna');   /* the real menu runs the attract demo behind it */
+    Save.data.gad.own.buds = 2; Music.refresh(); check('podsPlusMenu', phBudsPlay() && Music.want.theme === 'savanna'); G.attract = false;
     G.state = 'cutscene'; check('notInFilm', !phBudsPlay()); G.state = 'town';
     Jukebox.on = 'town'; check('jukeboxWins', !phBudsPlay()); Jukebox.on = null;
     Save.data.gad.on.buds = 0; check('budsOutSilent', !phBudsPlay() && phSongNow() === ''); Save.data.gad.on.buds = 1;
@@ -110,7 +110,8 @@
     Save.data.gad.own.buds = 1; Save.data.gad.mode = 'shuffle'; PH.shuf.id = ''; check('shuffleNeedsMax', phSongNow() === 'savanna'); Save.data.gad.mode = 'one'; Save.data.gad.own.buds = 2;
     /* ---- the café ---- */
     Save.data.chapter1Complete = true; closeAll();
-    check('menuOpen', (function(){ GAD_ACT.order(); return !!document.querySelector('.tp-menu2'); })()); out.dishes = document.querySelectorAll('.mn-row:not(.off)').length; check('dishesByChapter', out.dishes === GAD_MEALS.filter(mealOpen).length);
+    check('menuOpen', (function(){ GAD_ACT.order(); return !!document.querySelector('.tp-menu2'); })());
+    check('shiftFromMenu', /work a shift/.test(GAD_LABEL.order) && !!document.querySelector('[data-a="town-shift"]') && (function(){ act('town-shift'); return !!document.getElementById('cgOrder'); })()); closeAll(); GAD_ACT.order();   /* the bar's door opens the menu, so the café shift starts from it */ out.dishes = document.querySelectorAll('.mn-row:not(.off)').length; check('dishesByChapter', out.dishes === GAD_MEALS.filter(mealOpen).length);
     check('dishFewerEarly', (function(){ var n = 0; for (var c = 1; c <= 18; c++) delete Save.data['chapter' + c + 'Complete']; n = GAD_MEALS.filter(mealOpen).length; for (c = 1; c <= 13; c++) Save.data['chapter' + c + 'Complete'] = true; return n === 1 && GAD_MEALS.filter(mealOpen).length > n; })());
     if (view === 'menu'){ QA.done(out); return; }
     Save.data.gold = 1e9; var gm = Save.data.gold; check('eat', mealBuy('bun') && gadData().meal === 'bun' && Save.data.gold < gm); check('eatReplaces', mealBuy('tea') && gadData().meal === 'tea');
@@ -121,6 +122,10 @@
     act('town-meal-bun'); out.swapToast = (Town.toasts[Town.toasts.length - 1] || {}).txt; check('swapped', gadData().meal === 'bun' && /^Swapped the Acacia tea for the Honey bun/.test(out.swapToast || '')); act('town-meal-tea');
     check('locked', !mealBuy('coconut')); closeAll();
     G.state = 'menu'; startRun(1); frames(2); var base = P.stats.speedMul; check('mealUsed', GADRUN.meal === 'tea' && gadData().meal === '' && gadData().ate.tea === 1);
+    var rsn = runSnapshot(); rsn.wave = Math.max(1, rsn.wave); check('mealInSnap', rsn.meal === 'tea');
+    showMenu(); check('mealEndsWithRun', GADRUN.meal === '');
+    startRun(null, rsn.wave, rsn); frames(2); check('mealOnContinue', GADRUN.meal === 'tea' && Math.abs(P.stats.speedMul - base) < 1e-9 && gadData().ate.tea === 1);
+    check('chaseNoLeftover', (function(){ var st = skyStats(); return GADRUN.meal === '' && Math.abs(st.speedMul - (base - 0.05)) < 1e-9; })());
     G.state = 'menu'; startRun(1); frames(2); check('mealOnce', GADRUN.meal === '' && Math.abs(P.stats.speedMul - (base - 0.05)) < 1e-9);
     check('mealStats', (function(){ var s = { speedMul: 1, maxHpAdd: 0, xpMul: 1, regen: 0, pickupMul: 1, goldMul: 1, kickDmgMul: 1, allDmgMul: 1, crit: 0, dr: 0 }; GAD_MEALS.forEach(function(m){ m.f(s); }); return s.speedMul > 1 && s.maxHpAdd > 0 && s.dr > 0 && s.crit > 0; })());
     /* ---- the post ---- */

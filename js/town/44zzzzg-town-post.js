@@ -49,24 +49,31 @@ function townShowMenu2(){
     h += '<div class="mn-row' + (open ? '' : ' off') + (g.meal === m.id ? ' on' : '') + '"><span class="mn-n"><b>' + (open ? m.name : '? ? ?') + '</b><small>' + (open ? m.fx + (ate ? '  ·  eaten ' + ate + '×' : '') : 'Finish ' + gadChapterName(m.need) + ' to put it on the menu') + '</small></span>' +
       (open ? '<button class="chalk" data-a="town-meal-' + m.id + '"' + (can && g.meal !== m.id ? '' : ' disabled') + (cur && g.meal !== m.id ? ' title="Swaps out the ' + cur.name + ' that is waiting"' : '') + '>' + (g.meal === m.id ? 'Waiting' : cur ? 'Swap' : 'Eat') + '<small>' + (p.gold ? fmt(p.gold) + ' gold' : p.gems + ' gems') + '</small></button>' : '<span class="mn-lock">—</span>') + '</div>';
   });
+  h += '<div class="chalkrow"><button class="chalk" data-a="town-shift">Work a shift at the bar</button></div>';   /* the bar's door opens this menu, so the café game (js/town/44zg) starts from here */
   h += '<div class="tnote">A new dish joins the menu for every chapter she finishes.</div>';
   townPanelT('menu2', h, { w: 600 });
 }
 GAD_ACT.order = function(){ townShowMenu2(); };
-GAD_LABEL.order = 'Read the menu';
+GAD_LABEL.order = 'Read the menu, or work a shift';
 (function(){
   const am = applyMutations;
   applyMutations = function(s){ am.apply(this, arguments); const m = GAD_MEAL_BY_ID[GADRUN.meal]; if (m) m.f(s); };
   const sr = startRun;
   startRun = function(a, b, snap){
     const g = gadData(); GADRUN.meal = '';
-    if (!snap && g.meal && GAD_MEAL_BY_ID[g.meal]){ GADRUN.meal = g.meal; g.ate[g.meal] = (g.ate[g.meal] | 0) + 1; g.meal = ''; Save.write(); }
+    if (snap && typeof snap.meal === 'string' && Object.prototype.hasOwnProperty.call(GAD_MEAL_BY_ID, snap.meal)) GADRUN.meal = snap.meal;   /* a continued run keeps the dish it was started with */
+    else if (!snap && g.meal && GAD_MEAL_BY_ID[g.meal]){ GADRUN.meal = g.meal; g.ate[g.meal] = (g.ate[g.meal] | 0) + 1; g.meal = ''; Save.write(); }
     const r = sr.apply(this, arguments);
     if (GADRUN.meal){ try { addText(P.x, P.y - 78, 'Well fed: ' + GAD_MEAL_BY_ID[GADRUN.meal].name, '#FFE9A0', 16, true); } catch (e) {} }
     return r;
   };
+  const rs = runSnapshot;
+  runSnapshot = function(){ const r = rs.apply(this, arguments); if (GADRUN.meal) r.meal = GADRUN.meal; return r; };
+  const sm = showMenu;
+  showMenu = function(){ GADRUN.meal = ''; return sm.apply(this, arguments); };   /* the run is over: its dish does not carry on into an Air Chase, the gym or the shop pages */
   const h = handleTownAction;
   handleTownAction = function(a){
+    if (a === 'town-shift'){ SFX.click(); townShowCafeGame(); return true; }
     const m = /^town-meal-(\w+)$/.exec(a);
     if (m){ const was = GAD_MEAL_BY_ID[gadData().meal];   /* a dish already waiting is swapped out, and the toast says which */
       if (mealBuy(m[1])){ SFX.level(); townToast((was && was.id !== m[1] ? 'Swapped the ' + was.name + ' for the ' + GAD_MEAL_BY_ID[m[1]].name : 'Well fed for the next run: ' + GAD_MEAL_BY_ID[m[1]].name) + '.', '#BFFF9A'); } else SFX.deny(); townShowMenu2(); return true; }
