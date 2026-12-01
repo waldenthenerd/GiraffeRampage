@@ -592,6 +592,7 @@ var GRChallengePlay = (function(){
       if(i>=0)for(const g of at(i).enemies){if(g.spawn==='random'){out.north=out.east=out.south=out.west=1;}else out[g.spawn]=1;}return out;
     }
     let target=null,keys=new Set(),pointer=null,pad={x:0,y:0,prev:[]};
+    try{for(const g of (navigator.getGamepads?navigator.getGamepads():[]))if(g&&g.connected){pad.prev=g.buttons.map(x=>!!x.pressed);break;}}catch(e){}   /* A still held from Play test or Retry is not a fresh press */
     const previousFocus=document.activeElement;
     const dlg=document.createElement('dialog');
     dlg.id='challengePlay'; dlg.className='slab'; dlg.setAttribute('aria-label','Play challenge');
@@ -619,7 +620,7 @@ var GRChallengePlay = (function(){
     }
     const pauseBtn=button('Pause',()=>setPause(!paused));
     const retryBtn=button('Retry',()=>{ const opts=options;start(level,opts); });
-    button('Back to builder',()=>{ stop();if(options.onQuit)options.onQuit(); },true);
+    const backBtn=button('Back to builder',()=>{ stop();if(options.onQuit)options.onQuit(); },true);
     const status=document.createElement('p');status.setAttribute('role','status');
     status.style.cssText='margin:8px 0 0;color:var(--sun);font-size:14px;line-height:1.5';
     status.textContent='Fixed '+level.loadout+' kit · No campaign rewards or save changes.';
@@ -931,7 +932,7 @@ var GRChallengePlay = (function(){
       if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','escape'].includes(k)){
         e.preventDefault();e.stopImmediatePropagation();
         if(k==='escape'){if(!e.repeat)setPause(!paused);}else keys.add(k);
-      }
+      }else if(k!=='tab'&&!dlg.contains(e.target))e.stopImmediatePropagation();   /* with the focus lost outside the playtest, a key goes nowhere */
     }
     function keyup(e){const k=e.key.toLowerCase();if(keys.has(k)){keys.delete(k);e.preventDefault();e.stopImmediatePropagation();}}
     function point(e){
@@ -945,19 +946,21 @@ var GRChallengePlay = (function(){
     const blur=()=>setPause(true),visibility=()=>{if(document.hidden)setPause(true);};
     dlg.addEventListener('cancel',e=>{e.preventDefault();setPause(!paused);});
     document.addEventListener('keydown',keydown,true);document.addEventListener('keyup',keyup,true);
+    dlg.addEventListener('keydown',e=>{e.stopPropagation();});dlg.addEventListener('keyup',e=>{e.stopPropagation();});   /* every other key stays in the playtest, as in the builder (Enter would reach the menu and start a run) */
     window.addEventListener('blur',blur);document.addEventListener('visibilitychange',visibility);
     function advance(seconds){
       seconds=clamp(Number(seconds)||0,0,300);for(let n=0;n<Math.round(seconds*60);n++)step(1/60);draw();return snapshot();
     }
     function snapshot(){return {time,paused,ended,result:result&&Object.assign({},result),player:Object.assign({},p),wave,kills,coins:collected,heals,queued:queue.length,crates:crates.filter(c=>!c.gone).map(c=>({x:c.x,y:c.y,hp:c.hp})),fx:fx.map(f=>Object.assign({},f)),pickups:pickups.map(o=>Object.assign({},o)),enemies:enemies.map(e=>Object.assign({},e)),shots:shots.map(s=>Object.assign({},s))};}
-    /* a controller: the left stick or the D-pad moves her, Start or B pauses, A retries once it is over */
+    /* a controller: the left stick or the D-pad moves her, Start pauses and resumes, B pauses and then goes back to the builder, A resumes or (once it is over) retries */
     function pollPad(){
       let gp=null;try{const all=navigator.getGamepads?navigator.getGamepads():[];for(const g of all)if(g&&g.connected){gp=g;break;}}catch(e){}
       if(!gp){pad.x=pad.y=0;return;}
       const b=i=>!!(gp.buttons[i]&&(gp.buttons[i].pressed||gp.buttons[i].value>.5)),edge=i=>b(i)&&!pad.prev[i],dz=v=>Math.abs(v)<.22?0:v;
       pad.x=dz(gp.axes[0]||0)||((b(15)?1:0)-(b(14)?1:0));pad.y=dz(gp.axes[1]||0)||((b(13)?1:0)-(b(12)?1:0));
-      if(edge(9)||edge(1))setPause(!paused);
-      if(ended&&edge(0))retryBtn.click();
+      if(edge(9))setPause(!paused);
+      if(edge(1)){if(paused||ended)backBtn.click();else setPause(true);}
+      if(edge(0)){if(ended)retryBtn.click();else if(paused)setPause(false);}
       pad.prev=gp.buttons.map(x=>!!x.pressed);
     }
     function frame(now){

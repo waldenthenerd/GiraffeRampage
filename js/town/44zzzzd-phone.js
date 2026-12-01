@@ -26,9 +26,10 @@ function phBudsPlay(){                                 /* may the earbuds be pla
   if (!gadOn('buds')) return false;
   const s = G.state, tier = gadTier('buds');
   if (typeof Jukebox !== 'undefined' && Jukebox.on) return false;
-  if (G.attract || ['cutscene', 'mini', 'miniask', 'fly', 'forage', 'scout', 'mscout', 'chaptertrans', 'transform'].indexOf(s) >= 0) return false;
+  if (['cutscene', 'mini', 'miniask', 'fly', 'forage', 'scout', 'mscout', 'chaptertrans', 'transform'].indexOf(s) >= 0) return false;
   if (s === 'town') return true;
-  return tier >= 2 && ['menu', 'shop', 'help', 'bestiary', 'playing', 'paused', 'levelup'].indexOf(s) >= 0;
+  if (tier >= 2 && ['menu', 'shop', 'help', 'bestiary'].indexOf(s) >= 0) return true;    /* the menus run the attract demo behind them, so G.attract is no reason to be quiet here */
+  return !G.attract && tier >= 2 && ['playing', 'paused', 'levelup'].indexOf(s) >= 0;
 }
 (function(){
   const base = Music.refresh;

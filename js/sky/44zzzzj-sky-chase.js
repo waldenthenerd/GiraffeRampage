@@ -82,7 +82,7 @@ const SKY_GUNS = ['left', 'nose', 'right'];
 
 function skyS(){ return clamp(Math.min(G.W, G.H) / 720, 0.55, 1.5); }
 function skyWaveNo(cw){ return SKY_FIRST_WAVE + cw - 1; }
-function skyStats(){ try { recalcStats(); } catch (e) {} return P.stats || {}; }
+function skyStats(){ if (typeof GADRUN !== 'undefined') GADRUN.meal = ''; try { recalcStats(); } catch (e) {} return P.stats || {}; }   /* the chase is not a run: the last run's dish does not fly with her (a dish still waiting stays for the next run) */
 function skyGunDmg(){
   const st = Sky.st || {}, m = (st.kickDmgMul || 1) * (st.allDmgMul || 1);
   return SKY_TUNE.gunDmg * clamp(1 + (m - 1) * SKY_TUNE.gearDmgK, 1, SKY_TUNE.gearDmgCap);
