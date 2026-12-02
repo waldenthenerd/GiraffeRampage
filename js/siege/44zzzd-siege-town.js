@@ -150,11 +150,14 @@ function sgDrawTree(ctx, q){
   ctx.fillStyle = 'rgba(190,240,120,.28)'; ctx.beginPath(); ctx.arc(q.x - q.r * 0.3, q.y - q.r * 0.6, q.r * 0.55, 0, TAU); ctx.fill();
 }
 function sgDrawLamp(ctx, l, t){
+  const lit = 1 - clamp((G.sg && G.sg.nightA) || 0, 0, 1);                                                             /* in a Blackout the lamps go out with the night (js/siege/44zzzh-siege-events.js) */
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(l.x + 5, l.y + 8, 7, 4, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#2E3038'; ctx.fillRect(l.x - 2.5, l.y - 22, 5, 26);
-  ctx.fillStyle = '#FFE49A'; ctx.beginPath(); ctx.arc(l.x, l.y - 24, 6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4E4A40'; ctx.beginPath(); ctx.arc(l.x, l.y - 24, 6, 0, TAU); ctx.fill();
+  if (lit < 0.02) return;
+  ctx.globalAlpha = lit; ctx.fillStyle = '#FFE49A'; ctx.beginPath(); ctx.arc(l.x, l.y - 24, 6, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(l.x, l.y - 24, 2, l.x, l.y - 24, 70); g.addColorStop(0, 'rgba(255,200,110,.30)'); g.addColorStop(1, 'rgba(255,200,110,0)');
-  ctx.fillStyle = g; ctx.fillRect(l.x - 70, l.y - 94, 140, 140); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = g; ctx.fillRect(l.x - 70, l.y - 94, 140, 140); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 /* the Square's paving, its ring of flagstones and the hatch down to the Burrows where the herd is hiding */
 function sgDrawPlaza(ctx, x0, y0, x1, y1, t){

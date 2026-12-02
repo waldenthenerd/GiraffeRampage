@@ -4,7 +4,7 @@
 /* ========================= EVENTS, CRATES, SCARS AND THE RADIO ========================= */
 /* EVENTS: eight of the ordinary waves are set pieces (SIEGE_EVENTS, by the chapter's own wave number): a Blackout (the lamps go out, a dark ring closes in round her and searchlights sweep
    the streets, with more Spotter Drones in the mix), the Hatch (the glimmer comes up out of the Burrows hatch in the Square, and the crowd is mostly maggots and gnawers), Flyers (only
-   the drones, from every side, and the posts have the better angle) and Two fronts (the machines come from the west and the east edge of town in turn). The wave's own table is built
+   the drones, from every side, and the posts have the better angle: they reach half as far again for them, milFind in js/siege/44zzzf-siege-militia.js) and Two fronts (the machines come from the west and the east edge of town in turn). The wave's own table is built
    by buildSiegeWave (js/siege/30e-chapter-siege.js); the set piece reshapes what it made and moves where it arrives (towerSpawnPoint).
    CRATES: each district has a supply crate she can walk over once a wave (SG_CRATES): sandbags in the Market (a building and the posts mended), ammunition at the Harbor (the militia fire
    twice as fast for 25 seconds), a medic in the Park (her health and every giraffe of the militia), floodlights on the Rooftops (everything slowed for 9 seconds) and a missile strike at the
@@ -132,7 +132,7 @@ function sgCrateTake(c, hero){
   } else if (c.id === 'roofs'){ sg.flood = t2 ? 14 : 9; sg.floodMul = t2 ? 0.35 : 0.5; }
   else {                                                                                                                         /* the missile: on the boss, or where the crowd is thickest */
     const es = G.enemies.filter(function(e){ return !e.dead && !e.untarg && e.def && e.def.siege; });
-    if (!es.length){ addText(hero.x, hero.y - 70, 'Nothing to hit yet', '#FFD8C8', 15, false); return; }
+    if (!es.length){ if (!(c.quietT > 0)){ c.quietT = 3; addText(hero.x, hero.y - 70, 'Nothing to hit yet', '#FFD8C8', 15, false); } return; }     /* said once, then not again for 3 seconds while she stands on it */
     const aim = function(skip){
       let tgt = G.bossAlive && G.boss && !G.boss.dead && !skip ? G.boss : null, best = -1;
       if (!tgt){ for (let i = 0; i < es.length && i < 70; i++){ if (skip && hyp(es[i].x - skip.x, es[i].y - skip.y) < 320) continue; let n = 0; for (let k = 0; k < es.length && k < 70; k++) if (hyp(es[i].x - es[k].x, es[i].y - es[k].y) < 260) n++; if (n > best){ best = n; tgt = es[i]; } } }
@@ -265,7 +265,7 @@ function siegeEventsTick(dt){
   if (sg.flood > 0){ const es = G.enemies; for (let i = 0; i < es.length; i++){ const e = es[i]; if (e.dead || !e.def || !e.def.siege || e.big) continue; e.slowT = Math.max(e.slowT || 0, 0.3); e.slowMul = Math.min(e.slowMul === undefined ? 1 : e.slowMul, sg.floodMul || 0.5); } }
   const hs = sgHeroes();
   for (let i = 0; i < sg.caches.length; i++){
-    const c = sg.caches[i]; if (c.flash > 0) c.flash -= dt;
+    const c = sg.caches[i]; if (c.flash > 0) c.flash -= dt; if (c.quietT > 0) c.quietT -= dt;
     if (!c.ready || G.attract) continue;
     for (let h = 0; h < hs.length; h++) if (hyp(hs[h].x - c.x, hs[h].y - c.y) < 46){ sgCrateTake(c, hs[h]); break; }
   }
@@ -274,29 +274,29 @@ function siegeEventsTick(dt){
 const siegeEvBaseBldUpdate = updateBuildings;
 updateBuildings = function(dt){ siegeEvBaseBldUpdate.apply(this, arguments); if (G.biome === 'siege' && G.chapter === SIEGE_CHAPTER) siegeEventsTick(dt); };
 
-/* ---- the dark, the searchlights, and the radio on top ---- */
+/* ---- the dark and the searchlights first, the radio on top ---- */
+function sgDrawDark(ctx, a){
+  const W = G.W, H = G.H, sx = (P.x - G.camX) * G.zoom + W / 2, sy = (P.y - G.camY) * G.zoom + H / 2, R = Math.max(W, H);
+  const g = ctx.createRadialGradient(sx, sy, 70 * G.zoom, sx, sy, R * 0.6); g.addColorStop(0, 'rgba(4,6,22,0.12)'); g.addColorStop(0.35, 'rgba(4,6,22,' + (0.62 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(4,6,22,' + (0.88 * a).toFixed(3) + ')');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const t = G.time;
+  for (let i = 0; i < SG_LIGHTS.length; i++){                                               /* the searchlights, sweeping */
+    const L = SG_LIGHTS[i], lx = (L.x - G.camX) * G.zoom + W / 2, ly = (L.y - G.camY) * G.zoom + H / 2, ang = i * 1.7 + Math.sin(t * 0.5 + i * 2) * 1.1, len = 1100 * G.zoom;
+    if (lx < -len || lx > W + len || ly < -len || ly > H + len) continue;
+    const gg = ctx.createRadialGradient(lx, ly, 10, lx, ly, len); gg.addColorStop(0, 'rgba(210,230,255,' + (0.32 * a).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(210,230,255,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.arc(lx, ly, len, ang - 0.09, ang + 0.09); ctx.closePath(); ctx.fill();
+  }
+  for (const key in SGB){                                                                    /* a warm glow on every building worth saving */
+    const b = SGB[key].b, bx = (b.x + b.w / 2 - G.camX) * G.zoom + W / 2, by = (b.y + b.h / 2 - G.camY) * G.zoom + H / 2, r = Math.max(b.w, b.h) * G.zoom * 0.9;
+    if (bx < -r || bx > W + r || by < -r || by > H + r) continue;
+    const gg = ctx.createRadialGradient(bx, by, 6, bx, by, r); gg.addColorStop(0, 'rgba(255,200,110,' + (0.3 * a).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = gg; ctx.fillRect(bx - r, by - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
 const siegeEvBaseOverlays = drawFeedbackOverlays;
 drawFeedbackOverlays = function(ctx){
+  const on = G.chapter === SIEGE_CHAPTER && G.biome === 'siege' && G.sg && G.sg.caches && !G.attract;
+  if (on && G.sg.nightA > 0.01) sgDrawDark(ctx, G.sg.nightA);                              /* under the boss's card, the key-building row and its arrows (js/siege/44zzze-siege-defense.js) */
   siegeEvBaseOverlays.apply(this, arguments);
-  if (G.chapter !== SIEGE_CHAPTER || G.biome !== 'siege' || !G.sg || !G.sg.caches || G.attract) return;
-  const sg = G.sg, a = sg.nightA;
-  if (a > 0.01){
-    const W = G.W, H = G.H, sx = (P.x - G.camX) * G.zoom + W / 2, sy = (P.y - G.camY) * G.zoom + H / 2, R = Math.max(W, H);
-    const g = ctx.createRadialGradient(sx, sy, 70 * G.zoom, sx, sy, R * 0.6); g.addColorStop(0, 'rgba(4,6,22,0.12)'); g.addColorStop(0.35, 'rgba(4,6,22,' + (0.62 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(4,6,22,' + (0.88 * a).toFixed(3) + ')');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const t = G.time;
-    for (let i = 0; i < SG_LIGHTS.length; i++){                                               /* the searchlights, sweeping */
-      const L = SG_LIGHTS[i], lx = (L.x - G.camX) * G.zoom + W / 2, ly = (L.y - G.camY) * G.zoom + H / 2, ang = i * 1.7 + Math.sin(t * 0.5 + i * 2) * 1.1, len = 1100 * G.zoom;
-      if (lx < -len || lx > W + len || ly < -len || ly > H + len) continue;
-      const gg = ctx.createRadialGradient(lx, ly, 10, lx, ly, len); gg.addColorStop(0, 'rgba(210,230,255,' + (0.32 * a).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(210,230,255,0)');
-      ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.arc(lx, ly, len, ang - 0.09, ang + 0.09); ctx.closePath(); ctx.fill();
-    }
-    for (const key in SGB){                                                                    /* a warm glow on every building worth saving */
-      const b = SGB[key].b, bx = (b.x + b.w / 2 - G.camX) * G.zoom + W / 2, by = (b.y + b.h / 2 - G.camY) * G.zoom + H / 2, r = Math.max(b.w, b.h) * G.zoom * 0.9;
-      if (bx < -r || bx > W + r || by < -r || by > H + r) continue;
-      const gg = ctx.createRadialGradient(bx, by, 6, bx, by, r); gg.addColorStop(0, 'rgba(255,200,110,' + (0.3 * a).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(255,200,110,0)'); ctx.fillStyle = gg; ctx.fillRect(bx - r, by - r, r * 2, r * 2);
-    }
-    ctx.restore();
-  }
-  sgDrawStory(ctx);
+  if (on) sgDrawStory(ctx);
 };
