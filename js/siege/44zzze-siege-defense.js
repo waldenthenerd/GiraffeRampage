@@ -136,7 +136,7 @@ function siegeWaveStart(n){
   G.sg.dip = false;
   if (n > SIEGE_FIRST_WAVE){
     let mended = false;
-    for (const key in SGB){ const s = SGB[key]; const was = s.wrecked; s.hp = Math.min(SIEGE_BLD.max, s.hp + SIEGE_BLD.repair + (typeof sgHas === 'function' && sgHas('repair') ? 15 : 0)); if (s.hp > SIEGE_BLD.wreck) s.wrecked = false; if (was && !s.wrecked) addText(s.b.x + s.b.w / 2, s.b.y - 18, s.name + ' is back on its feet', '#BFF0A0', 16, false); mended = true; }
+    for (const key in SGB){ const s = SGB[key]; const was = s.wrecked, hp0 = s.hp; s.hp = Math.min(SIEGE_BLD.max, s.hp + SIEGE_BLD.repair + (typeof sgHas === 'function' && sgHas('repair') ? 15 : 0)); if (s.hp > SIEGE_BLD.wreck) s.wrecked = false; if (was && !s.wrecked) addText(s.b.x + s.b.w / 2, s.b.y - 18, s.name + ' is back on its feet', '#BFF0A0', 16, false); if (s.hp > hp0) mended = true; }     /* the line only when something was mended */
     if (mended && !G.attract) addText(P.x, P.y - 84, 'The militia mend the town', '#BFF0A0', 15, false);
   }
 }

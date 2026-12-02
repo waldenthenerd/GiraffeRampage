@@ -7,7 +7,7 @@
    or less is ABANDONED: its giraffes leave it and fight on foot, near whichever key building is under the most pressure, and run from anything that gets close. Between waves
    the posts are mended (+40) and manned again. A giraffe that has no health left lies down (nobody dies, and nothing is lost for good): she gets up when the giraffe walks
    over her, which heals a hurt one too, and every one of them is on her feet again at the start of the next wave. In Play together either giraffe can heal them. */
-const MIL = { per: 2, range: 500, reload: 3.4, footReload: 4.4, hp: 100, hitDmg: 22, hitCd: 1.0, shotDmg: 22, postHp: 100, abandon: 30, mend: 40, heal: 150, healR: 36, speed: 150, flee: 100 };
+const MIL = { per: 2, range: 500, reload: 3.4, footReload: 4.4, hp: 100, hitDmg: 22, hitCd: 1.0, shotDmg: 22, postHp: 100, abandon: 30, mend: 40, heal: 150, healR: 36, speed: 150, flee: 100, airReach: 1.5 };
 const MIL_HEAVY = { warthog: 1, rhino: 1 };                                       /* two shots, not one */
 const SGM = { posts: [], men: [], tracers: [], tipped: false };
 const MIL_COATS = [['#C8A04A', '#7A5A1E'], ['#A9B86A', '#5E6E2E'], ['#D08A5A', '#7E4A28'], ['#8AAED0', '#42607E'], ['#C89AB8', '#7E4A6A'], ['#B8A0D8', '#62487E']];
@@ -38,11 +38,12 @@ function milSight(m, x2, y2){
   return true;
 }
 function milFind(m){
-  let best = null, bd = MIL.range * MIL.range;
+  const r2 = MIL.range * MIL.range, air = m.state === 'post' && typeof sgEv === 'function' && sgEv() === 'flyers', a2 = r2 * MIL.airReach * MIL.airReach;   /* in the Drones waves the posts have the angle: they reach half as far again for the drones */
+  let best = null, bd = Infinity;
   const es = G.enemies;
   for (let i = 0; i < es.length; i++){
     const e = es[i]; if (e.dead || e.untarg || !e.def || !e.def.siege) continue;
-    const dx = e.x - m.x, dy = e.y - m.y, d2 = dx * dx + dy * dy; if (d2 >= bd) continue;
+    const dx = e.x - m.x, dy = e.y - m.y, d2 = dx * dx + dy * dy; if (d2 >= bd || d2 >= (air && e.def.flyer ? a2 : r2)) continue;
     if (!milSight(m, e.x, e.y)) continue;
     bd = d2; best = e;
   }
@@ -62,7 +63,7 @@ function milShot(m, e){
 function milHurt(m, amt){
   if (m.state === 'down' || amt <= 0) return;
   m.hp -= amt; m.flash = 0.1; burstParticles(m.x, m.y, 4, '#E8A060', 90, 2.6, {});
-  if (!SGM.tipped && m.hp < MIL.hp * 0.7){ SGM.tipped = true; addText(m.x, m.y - 38, 'Walk over a hurt militia giraffe to heal her', '#BFF0A0', 15, false); }
+  if (!SGM.tipped && !G.attract && m.hp < MIL.hp * 0.7 && typeof sgSay === 'function'){ SGM.tipped = true; sgSay([['fern', 'One of mine is hurt. Walk over a hurt militia giraffe to heal her.']]); }     /* on the radio, so it is seen wherever she is */
   if (m.hp <= 0){ m.hp = 0; m.state = 'down'; m.tgt = null; addText(m.x, m.y - 30, 'Down!', '#FFB070', 14, true); }
 }
 function milHeal(m, amt){
