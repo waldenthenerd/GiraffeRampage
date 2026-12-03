@@ -419,14 +419,25 @@ const GRPack = (function(){
   function check16(b){ let h = 0x811C9DC5 | 0; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 0x01000193); return ((h >>> 16) ^ h) & 65535; }
   const MAXTEXT = 1 << 20;                                                      /* longer saves than this use GR2 (the model's history buffer is sized for it) */
   let lastJson = null, lastCode = null;
+  function varint(n){ const head = []; for (let v = n; ; v = Math.floor(v / 128)){ head.push(v >= 128 ? (v % 128) | 128 : v); if (v < 128) break; } return head; }
   function encode3(json){
     if (json === lastJson) return lastCode;
     const raw = new TextEncoder().encode(json), n = raw.length;
     if (n > MAXTEXT) return null;
+    const W = window.GRWasm;                                                  /* js/core/01c-savepack-wasm.js: the same model as WebAssembly, when it has loaded */
+    if (W && W.ready){
+      try {
+        const body = W.encode(PRIMER_BYTES(), raw);
+        if (body){
+          const sum = check16(raw), code = MAGIC3 + toText(Uint8Array.from(varint(n).concat([sum >> 8, sum & 255], Array.from(body))));
+          lastJson = json; lastCode = code; return code;                          /* W.encode has already decoded its own body and compared it with the text */
+        }
+      } catch (e) { }
+    }
     const m = makeModel();                                                    /* the model lives only for this call: its tables are about 20 MB, so they are not kept */
     m.begin(); m.mark();
     const body = cmEncode(m, raw);
-    const head = []; for (let v = n; ; v = Math.floor(v / 128)){ head.push(v >= 128 ? (v % 128) | 128 : v); if (v < 128) break; }
+    const head = varint(n);
     const sum = check16(raw);
     const code = MAGIC3 + toText(Uint8Array.from(head.concat([sum >> 8, sum & 255], Array.from(body))));
     m.rewind();
@@ -439,13 +450,15 @@ const GRPack = (function(){
     let n = 0, mul = 1, i = 0;
     for (; i < bytes.length; i++){ n += (bytes[i] & 127) * mul; mul *= 128; if (!(bytes[i] & 128)) { i++; break; } }
     if (n > MAXTEXT || n > 65536 + 400 * (bytes.length - i)) throw new Error('size');                 /* a damaged length must not make the decoder run for seconds */
-    const sum = (bytes[i] << 8) | bytes[i + 1], raw = cmDecode(m, bytes.subarray(i + 2), n);
+    const sum = (bytes[i] << 8) | bytes[i + 1], W = window.GRWasm;
+    let raw = null;
+    if (W && W.ready && !m){ try { raw = W.decode(PRIMER_BYTES(), bytes.subarray(i + 2), n); } catch (e) { raw = null; } }
+    if (!raw){ if (!m) m = makeModel(), m.begin(); raw = cmDecode(m, bytes.subarray(i + 2), n); }
     if (check16(raw) !== sum) throw new Error('check');                       /* a flipped character would otherwise decode to different, still valid, JSON */
     return new TextDecoder().decode(raw);
   }
   function decode3(str){
-    const m = makeModel(); m.begin();
-    return readCode3(m, str);
+    return readCode3(null, str);                                              /* wasm when it is ready, else the JavaScript model (made inside) */
   }
   /* Writing. Save.write() runs often, and the GR3 model takes a few hundred milliseconds, so a write is stored at once in GR2 (fast) and the same text is
      repacked as GR3 later: after a quiet moment on a menu-like screen (never in a run, at sea, in town or a minigame), or as soon as the page is hidden.

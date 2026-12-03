@@ -58,7 +58,20 @@ try {
   localStorage.removeItem(KEY + '_unreadable');
   /* 6. the model's tables are not kept after a call (memory): repeated encodes give the same text */
   out.stable = GRSave.encode(gold) === GOLDEN && GRSave.encode(gold) === GOLDEN;
+  /* 7. WebAssembly packer (js/core/01c-savepack-wasm.js): same bits as the JavaScript model, so a save packed by either is read by either. The wasm path is optional: if it never compiled, only the JavaScript path is checked and wasmReady says so. */
+  out.wasmReady = !!(window.GRWasm && window.GRWasm.ready);
+  if (out.wasmReady){
+    var WR = window.GRWasm, d2 = JSON.parse(JSON.stringify(d)); d2.gold = 5551234;
+    var viaWasm = GRSave.encode(d2), gw2 = GRSave.encode(gold);
+    WR.ready = false; var viaJs = GRSave.encode(Object.assign({}, d2, { gold: 5551234, pad: 0 })); viaJs = GRSave.encode(d2);
+    var jsGold = GRSave.encode({ gold: 123456, best: 98765, gear: { 'herdhide:cape': 1, 'sunforged:weapon': 1 }, ach: { first_kill: 1761400000000 }, name: 'Glimmer ’ é 😀', list: [1, 2.5, -3, null, true, false] });
+    var decJs = JSON.stringify(GRSave.decode(viaWasm)); WR.ready = true;
+    var decWasm = JSON.stringify(GRSave.decode(viaJs));
+    out.wasmSame = viaWasm === viaJs && gw2 === GOLDEN && jsGold === GOLDEN;
+    out.wasmReads = decJs === JSON.stringify(d2) && decWasm === JSON.stringify(d2);
+    out.wasmFlip = GRSave.decode(flip) === null && GRSave.decode(big.slice(0, big.length - 30)) === null;
+  } else { out.wasmSame = out.wasmReads = out.wasmFlip = true; }
 } catch (e) { out.errs.push('threw: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
 out.pass = !!(out.golden && out.goldenReads && out.alphabet && out.bigGr3 && out.bigRound && out.smaller && out.writeIsFast && out.flushed && out.nowGr3 && out.loadedSame && out.flushIdle && out.flushStale && out.autoOn && out.gr2Pending && out.gr2Flushed && out.gr2NowGr3 && out.plainNowGr3 && out.gr3Left &&
-  out.readsGr2 && out.readsPlain && out.flipNull && out.cutNull && out.lieNull && out.fast && out.keptAside && out.stable && !out.errs.length);
+  out.readsGr2 && out.readsPlain && out.flipNull && out.cutNull && out.lieNull && out.fast && out.keptAside && out.stable && out.wasmReady && out.wasmSame && out.wasmReads && out.wasmFlip && !out.errs.length);
 QA.done(out);
