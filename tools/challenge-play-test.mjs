@@ -230,6 +230,12 @@ check('A won run earns a medal by health left; a lost run none',()=>{
   const k=level('survive',300);k.waves=[{delay:0,enemies:[{kind:'brute',count:6,spawn:'north'}]}];k.modifiers.enemyHp=3;R.start(k);s=R.advance(300);assert.equal(s.result.won,false);assert.equal(s.result.medal,null);
   for(const kind of D.kinds){const c=recordingCanvas();R.portrait(c.ctx,kind,20,20,40,0);assert.equal(c.depth(),0);}
 });
+check('A gold time: gold needs the win inside it as well, a slower healthy win is silver, and a survival run ignores it',()=>{
+  R.start(level('clear'));const free=R.advance(30).result;assert.equal(free.medal,'gold');assert.equal(free.goldTime,0);
+  const fast=level('clear');fast.objective.goldTime=60;R.start(fast);let s=R.advance(30);assert.equal(s.result.medal,'gold');assert.equal(s.result.goldTime,60);
+  const slow=level('clear');slow.objective.goldTime=1;R.start(slow);s=R.advance(30);assert.ok(s.result.won&&s.result.time>1,'won after 1s');assert.equal(s.result.medal,'silver');
+  const surv=level('survive',2);surv.objective.goldTime=1;R.start(surv);s=R.advance(3);assert.equal(s.result.medal,'gold');assert.equal(s.result.goldTime,0);
+});
 /* the options added after the first version */
 const quiet=(type='survive',target=100)=>{const l=level(type,target);l.waves=[{delay:30,enemies:[{kind:'chaser',count:1,spawn:'north'}]}];return l;};
 check('She starts where the recipe says',()=>{for(const at of D.starts){const l=quiet();l.arena.start=at;R.start(l);const s=R.snapshot(),st=D.startOf(l);assert.equal(s.player.x,st.x,at);assert.equal(s.player.y,st.y,at);}});

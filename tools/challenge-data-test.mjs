@@ -16,6 +16,13 @@ check('Unicode text round trip', () => { const l = D.defaults(); l.title = '้•ท้
 check('share links are refused, with a pointer to the code', () => assert.throws(() => D.decode('https://example.test/play#challenge=' + encodeURIComponent(D.encode(D.defaults()))), /share code/));
 check('GR3 share code round trip, smaller than the plain code, across line breaks', () => { for (const t of D.templates) { const c = D.shareCode(t.level); assert.ok(c.startsWith('GRC3:'), t.name); assert.ok(c.length < D.encode(t.level).length * .75, t.name + ' ' + c.length + '/' + D.encode(t.level).length); assert.deepEqual(clone(D.decode(c)), clone(t.level)); assert.deepEqual(clone(D.decode(c.slice(0, 40) + '\n' + c.slice(40))), clone(t.level)); } });
 check('damaged or foreign GR3 share codes are refused', () => { const c = D.shareCode(D.templates[5].level); for (const bad of [c.slice(0, -3), c.slice(0, 20) + (c[20] === 'a' ? 'b' : 'a') + c.slice(21), 'GRC3:' + 'x'.repeat(60), 'GRC3:ab"c', 'GRC3:'+ ctx.window.GRSave.encode({ v: 1, title: 'not a recipe' }).slice(4)]) assert.throws(() => D.decode(bad)); });
+check('an optional gold time: kept and shared when set, left out when 0 so older recipes keep their fingerprint, and inside any time limit', () => {
+  const l=D.defaults(),fp=D.fingerprint(l);l.objective.goldTime=0;assert.equal(D.fingerprint(l),fp);assert.equal('goldTime' in D.validate(l).objective,false);
+  l.objective.goldTime=45;assert.notEqual(D.fingerprint(l),fp);assert.equal(D.decode(D.encode(l)).objective.goldTime,45);assert.equal(D.decode(D.shareCode(l)).objective.goldTime,45);
+  for(const bad of [-1,301,2.5,NaN,'45'])assert.throws(()=>D.validate(Object.assign(D.defaults(),{objective:{type:'clear',target:1,limit:0,goldTime:bad}})),String(bad));
+  l.objective.limit=30;assert.throws(()=>D.validate(l),/gold time/);l.objective.limit=60;assert.equal(D.validate(l).objective.goldTime,45);
+  for(const t of D.templates)assert.equal('goldTime' in t.level.objective,false,t.name);
+});
 check('corruption rejected', () => { const c = D.encode(D.defaults()); assert.throws(() => D.decode(c.slice(0,-5) + 'aaaaa')); });
 check('unknown version rejected', () => { const l=D.defaults(); l.v=2; assert.throws(() => D.validate(l)); });
 check('malformed and oversize codes rejected', () => { for(const s of ['', 'GRC1:bad', 'x'.repeat(24001), 'javascript:alert(1)']) assert.throws(() => D.decode(s)); });
