@@ -10,7 +10,7 @@
    FOUR THINGS TO DO, each paid for in energy: a lecture (2), reading a book (1), homework (1) and an exam (3).
    EIGHT FACULTIES, each opening after a chapter. Each is a skill with levels 1 to 15 that cost 10 + 18 ln(l + 1) xp each; every level gives a
    little and levels 5, 10 and 15 give a bigger bonus, exactly as at the gym. What they give (all in a run, none of them the gym's):
-     Giraffe Studies (Ch 1) xp gain · Earth & Weather (Ch 2) dodge chance · Biology (Ch 3) drop luck · Chemistry (Ch 4) free rerolls ·
+     Giraffe Studies (Ch 1) xp gain · Earth & Weather (Ch 2) dodge chance · Biology (Ch 3) drop luck · Chemistry (Ch 4) free rerolls (one every third level, one more at 5, 10 and 15) ·
      Math (Ch 6) gold gain · Physics (Ch 7) card cooldowns · Space (Ch 8) boss damage · History & Geography (Ch 10) pickup range.
    The faculty's tier (level 0-4 tier 1, 5-9 tier 2, 10-15 tier 3) sets how hard its questions are, and the three exams of a faculty (Bachelor,
    Master, Doctorate) need level 5, 10 and 15. A passed exam is a degree step; the Doctorate is the faculty's badge.
@@ -28,7 +28,7 @@ const UNI_FAC = [
   { id: 'giraffe', name: 'Giraffe Studies', short: 'GIRAFFE', ch: 1, col: '#E8B648', key: 'xpMul', per: 0.009, ms: [0.03, 0.05, 0.08], fmt: 'pct', lbl: 'XP gain', prof: 'longshanks', blurb: 'Necks, spots, savannas and everything about being tall.' },
   { id: 'earth', name: 'Earth & Weather', short: 'EARTH', ch: 2, col: '#6BB8E8', key: 'dodge', per: 0.004, ms: [0.01, 0.02, 0.03], fmt: 'pct', lbl: 'Dodge chance', prof: 'fern', blurb: 'Wind, rain, rocks, oceans and why the sky does what it does.' },
   { id: 'bio', name: 'Biology', short: 'BIOLOGY', ch: 3, col: '#6BD88A', key: 'dropMul', per: 0.012, ms: [0.03, 0.05, 0.08], fmt: 'pct', lbl: 'Drop luck', prof: 'fern', blurb: 'Cells, plants, bodies and the strange lives of animals.' },
-  { id: 'chem', name: 'Chemistry', short: 'CHEMISTRY', ch: 4, col: '#B58AE8', key: 'rerolls', per: 0, ms: [0, 0, 0], fmt: 'rerolls', lbl: 'Free rerolls', prof: 'orbit', blurb: 'Atoms, elements, reactions and what everything is made of.' },
+  { id: 'chem', name: 'Chemistry', short: 'CHEMISTRY', ch: 4, col: '#B58AE8', key: 'rerolls', per: 0, ms: [1, 1, 1], fmt: 'rerolls', lbl: 'Free rerolls', prof: 'orbit', blurb: 'Atoms, elements, reactions and what everything is made of.' },
   { id: 'maths', name: 'Math', short: 'MATH', ch: 6, col: '#F2A23C', key: 'goldMul', per: 0.012, ms: [0.03, 0.06, 0.10], fmt: 'pct', lbl: 'Gold gain', prof: 'chalk', blurb: 'Numbers, shapes, patterns and sums that behave.' },
   { id: 'phys', name: 'Physics', short: 'PHYSICS', ch: 7, col: '#FF6A6A', key: 'cdRed', per: 0.005, ms: [0.01, 0.02, 0.03], fmt: 'pctdown', lbl: 'Card cooldowns', prof: 'orbit', blurb: 'Forces, light, sound, energy and how the world moves.' },
   { id: 'space', name: 'Space', short: 'SPACE', ch: 8, col: '#7A8AFF', key: 'bossDmg', per: 0.012, ms: [0.04, 0.08, 0.12], fmt: 'pct', lbl: 'Boss damage', prof: 'orbit', blurb: 'Planets, stars, rockets and the long way up.' },
@@ -62,13 +62,16 @@ function uniFac(id){ const u = uniData(); let k = u.fac[id]; if (!k || typeof k 
 function uniOpen(F){ return townDoneCh(F.ch); }
 function uniNeed(l){ return 10 + Math.round(18 * Math.log(l + 1)); }                        /* xp to go from level l to l + 1 */
 function uniTier(id){ const l = uniFac(id).l; return l >= 10 ? 3 : l >= 5 ? 2 : 1; }
-function uniBonus(F, l){
-  if (F.fmt === 'rerolls') return Math.floor(l / 3);
-  let v = F.per * l; for (let i = 0; i < 3; i++) if (l >= 5 * (i + 1)) v += F.ms[i]; return v;
+function uniBonus(F, l){                                                                  /* Chemistry's rerolls are whole: one every third level in place of a per-level bonus */
+  let v = F.fmt === 'rerolls' ? Math.floor(l / 3) : F.per * l; for (let i = 0; i < 3; i++) if (l >= 5 * (i + 1)) v += F.ms[i]; return v;
 }
 function uniBonusText(F, l){
   const v = uniBonus(F, l);
-  if (F.fmt === 'rerolls') return v ? '+' + v + ' free reroll' + (v > 1 ? 's' : '') + ' each run' : '';
+  if (F.fmt === 'rerolls'){                                                               /* a level that adds no reroll says when the next one comes */
+    let nx = l + 1; while (nx <= UNI_MAX && uniBonus(F, nx) === v) nx++;
+    const next = nx > UNI_MAX ? '' : v ? ', ' + (uniBonus(F, nx) - v > 1 ? 'two' : 'one') + ' more at level ' + nx : 'the first free reroll comes at level ' + nx;
+    return (v ? '+' + v + ' free reroll' + (v > 1 ? 's' : '') + ' each run' : '') + next;
+  }
   const p = (v * 100).toFixed(1).replace(/\.0$/, '');
   if (F.id === 'phys') return '-' + p + '% card cooldowns';
   if (F.id === 'space') return '+' + p + '% damage to bosses';
@@ -135,7 +138,7 @@ function uniApply(s){
   });
   if (uniRankIndex() >= 5) s.uniSlot = 1;
 }
-function uniRerolls(){ return Math.floor(uniFac('chem').l / 3); }
+function uniRerolls(){ return uniBonus(UNI_BY_ID.chem, uniFac('chem').l); }
 (function(){
   const a = applyCityStats;
   applyCityStats = function(s){ a(s); try { uniApply(s); } catch (e) {} };

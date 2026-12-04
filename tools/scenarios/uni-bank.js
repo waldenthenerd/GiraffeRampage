@@ -47,8 +47,62 @@
     handleAction('town-uq-book-b25'); out.book = /Spots, Stripes and Secrets/.test(OV.innerHTML) ? 2 : 0; reset();
     out.exam = tryStart('town-uq-exam-giraffe'); reset();
     out.sessions = out.hw === 6 && out.lec === 3 && out.book === 2;
+
+    /* the study card (Dec 3 review): an exam makes the same sound for right and wrong, "Another go" only when that exam is open and Done
+       always closes the card, "Choose another" after a lecture or a book, book labels that match the open spread, a Chemistry level line
+       that is never blank with a real bonus at 5, 10 and 15, and a failed lecture that still uses up its first-time pay */
+    var sounds = [], sfx0 = {}; ['click', 'pickupS', 'deny'].forEach(function(k){ sfx0[k] = SFX[k]; SFX[k] = function(){ sounds.push(k); }; });
+    var pool = UNI_Q.slice(); UNI_LECTURES.concat(UNI_BOOKS).forEach(function(o){ pool = pool.concat(o.q); });
+    function answerQ(right){
+      var qe = OV.querySelector('.uq-q'); if (!qe) return false;
+      var q = pool.filter(function(x){ return x.q === qe.textContent; })[0]; if (!q) return false;
+      var seq = function(arr, pre){ arr.forEach(function(i){ handleAction(pre + i); }); };
+      if (q.type === 'mc'){ var bs = [].slice.call(OV.querySelectorAll('.uq-opt[data-a^="town-uq-a-"]')).filter(function(b){ return (b.textContent.slice(1) === q.o[0]) === right; }); handleAction(bs[0].getAttribute('data-a')); }
+      else if (q.type === 'tf') handleAction('town-uq-a-' + ((right ? q.a : !q.a) ? 't' : 'f'));
+      else if (q.type === 'ord'){ var o = q.o.map(function(_, i){ return i; }); seq(right ? o : o.reverse(), 'town-uq-o-'); }
+      else if (q.type === 'match'){ var ix = q.p.map(function(_, i){ return i; }); seq(right ? ix : [1, 0].concat(ix.slice(2)), 'town-uq-mr-'); }
+      else if (q.type === 'est'){ document.getElementById('uq-slider').value = right ? q.v : (q.v > (q.min + q.max) / 2 ? q.min : q.max); handleAction('town-uq-est'); }
+      handleAction('town-uq-q-next'); return true;
+    }
+    function play(right){ for (var i = 0; i < 12 && answerQ(right); i++); }
+    function btn(a){ return OV.querySelector('[data-a="' + a + '"]'); }
+    function fill(){ uniData().en = 40; }
+    var gF = uniFac('giraffe'), gU = uniData();
+    gF.l = 5; gF.xp = 0; gU.deg.giraffe = 0; fill(); reset(); sounds.length = 0;
+    out.examLen = tryStart('town-uq-exam-giraffe'); play(true);
+    out.examPassed = /YOU PASSED/.test(OV.innerHTML);
+    out.examSilent = out.examLen === 10 && sounds.indexOf('pickupS') < 0 && sounds.indexOf('deny') < 0 && sounds.filter(function(k){ return k === 'click'; }).length >= 10;
+    out.againLocked = out.examPassed && gF.l < 10 && !!btn('town-uq-again') && btn('town-uq-again').disabled && /The Master exam opens at level 10/.test(OV.innerHTML);
+    handleAction('town-uq-again'); var openBefore = Town.panel === true; handleAction('town-uq-done'); out.doneCloses = openBefore && Town.panel === false;
+    gF.l = 5; gU.deg.giraffe = 0; fill(); reset(); tryStart('town-uq-exam-giraffe'); play(false);
+    out.againAfterFail = /NOT THIS TIME/.test(OV.innerHTML) && !!btn('town-uq-again') && !btn('town-uq-again').disabled;
+    reset(); sounds.length = 0; handleAction('town-uq-hw-giraffe'); play(true); out.hwChimes = sounds.indexOf('pickupS') >= 0;
+
+    gF.l = 3; gF.xp = 0; delete gU.lec.l1; delete gU.facts.l1; fill(); reset();
+    var xpOf = function(){ var m = /\+(\d+) Giraffe Studies xp/.exec(OV.innerHTML); return m ? +m[1] : -1; };
+    handleAction('town-uq-lec-l1'); for (var s1 = 0; s1 < 4; s1++) handleAction('town-uq-next'); play(false);
+    var x1 = xpOf(), firstTag = /first time bonus/.test(OV.innerHTML);
+    out.chooseAnother = /LECTURE DONE/.test(OV.innerHTML) && !!btn('town-uq-again') && !btn('town-uq-again').disabled;
+    handleAction('town-uq-again'); out.chooseAnotherOpens = /LECTURE HALL/.test(OV.innerHTML);
+    fill(); handleAction('town-uq-lec-l1'); for (var s2 = 0; s2 < 4; s2++) handleAction('town-uq-next'); play(false);
+    var x2 = xpOf();
+    out.failPayOnce = firstTag && !/first time bonus/.test(OV.innerHTML) && x1 > x2 && x2 > 0 && (gU.lec.l1 | 0) === 2 && !gU.facts.l1;
+    out.failPay = [x1, x2, gU.lec.l1 | 0];
+
+    fill(); reset(); handleAction('town-uq-book-b1');
+    var labels = []; for (var s3 = 0; s3 < 5; s3++){ var sm = OV.querySelector('.uq-head small'); labels.push(sm ? sm.textContent.split(' · ').pop() : ''); if (s3 < 4) handleAction('town-uq-next'); }
+    out.bookLabels = labels.join('|') === 'the cover|page 1|pages 2 and 3|pages 4 and 5|the end' ? true : labels.join('|');
+    handleAction('town-uq-next'); play(true);
+    out.chooseAnotherBook = /BOOK FINISHED/.test(OV.innerHTML) && !!btn('town-uq-again') && !btn('town-uq-again').disabled;
+    reset();
+
+    var C = UNI_BY_ID.chem, lv = []; for (var l = 1; l <= 15; l++) lv.push(l);
+    out.chemText = lv.every(function(l){ return uniBonusText(C, l).length > 0; });
+    out.chemMilestones = [5, 10, 15].every(function(l){ return uniBonus(C, l) > uniBonus(C, l - 1); }) && lv.every(function(l){ return uniBonus(C, l) >= Math.floor(l / 3); });
+    uniFac('chem').l = 15; out.chemRerolls = uniRerolls() === 8;
+    Object.keys(sfx0).forEach(function(k){ SFX[k] = sfx0[k]; });
   } catch (e) { out.errs.push('threw: ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')); }
-  var need = ['threeTimes', 'perFaculty', 'uniqueIds', 'uniqueText', 'oldIdsKept', 'noBritish', 'lectures', 'books', 'noClashIds', 'picKeys', 'lectureQIds', 'oldLecturesKept', 'tiers', 'sessions'];
+  var need = ['threeTimes', 'perFaculty', 'uniqueIds', 'uniqueText', 'oldIdsKept', 'noBritish', 'lectures', 'books', 'noClashIds', 'picKeys', 'lectureQIds', 'oldLecturesKept', 'tiers', 'sessions', 'examSilent', 'againLocked', 'doneCloses', 'againAfterFail', 'hwChimes', 'chooseAnother', 'chooseAnotherOpens', 'failPayOnce', 'bookLabels', 'chooseAnotherBook', 'chemText', 'chemMilestones', 'chemRerolls'];
   out.failed = need.filter(function(k){ return out[k] !== true; }).concat(out.badQs && out.badQs.length ? ['badQs'] : [], out.shape && out.shape.length ? ['shape'] : []);
   out.pass = out.errs.length === 0 && out.failed.length === 0;
   QA.done(out);
