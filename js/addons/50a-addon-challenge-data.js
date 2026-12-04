@@ -60,6 +60,10 @@ var GRChallengeData = (function () {
       modifiers: { speed: num(m.speed, .5, 2, 'Speed'), enemyHp: num(m.enemyHp, .5, 3, 'Enemy health'), darkness: m.darkness, playerSpeed: num(m.playerSpeed === undefined ? 1 : m.playerSpeed, .5, 2, 'Player speed'), attackRate: num(m.attackRate === undefined ? 1 : m.attackRate, .5, 2, 'Attack rate'),
         enemyDamage: num(opt(m.enemyDamage, 1), .5, 3, 'Enemy damage'), playerHp: num(opt(m.playerHp, 1), .5, 3, 'Player health'), playerDamage: num(opt(m.playerDamage, 1), .5, 3, 'Player damage'),
         regen: num(opt(m.regen, 0), 0, 5, 'Health regeneration'), hazardDamage: num(opt(m.hazardDamage, 12), 0, 40, 'Hazard damage', true), healAmount: num(opt(m.healAmount, 25), 10, 100, 'Heal amount', true), lightRadius: num(opt(m.lightRadius, 270), 120, 420, 'Light radius', true) }, customAssets: [], waves: [], objects: [] };
+    /* an optional gold time (seconds; 0 = none): gold then also needs a win inside it. Kept only when set, so recipes without one keep their
+       fingerprint, share code and best result. A survival run lasts its target, so there it does not apply (like the time limit). */
+    const gold = num(opt(o.goldTime, 0), 0, 300, 'Gold time', true);
+    if (gold) { if (level.objective.type !== 'survive' && level.objective.limit && gold > level.objective.limit) fail('The gold time must fit inside the time limit.'); level.objective.goldTime = gold; }
     if (typeof m.darkness !== 'boolean') fail('Darkness must be on or off.');
     const assets = r.customAssets === undefined ? [] : r.customAssets;
     if (!Array.isArray(assets) || assets.length > 8) fail('Use at most eight custom object designs.');

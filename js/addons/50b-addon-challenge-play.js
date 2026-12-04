@@ -721,7 +721,8 @@ var GRChallengePlay = (function(){
       if(ended)return;
       ended=true;target=null;keys.clear();pauseBtn.disabled=true;
       result={won,time:Math.round(time*100)/100,kills,coins:collected,heals,health:p.hp,waves:wave,crates:broken,fingerprint:GRChallengeData.fingerprint(level)};
-      result.medal=won?(p.hp/kit.hp>=.75?'gold':p.hp/kit.hp>=.4?'silver':'bronze'):null;
+      result.goldTime=level.objective.type!=='survive'&&level.objective.goldTime||0;   /* a recipe's gold time: gold also needs the win inside it */
+      result.medal=won?(p.hp/kit.hp>=.75&&(!result.goldTime||result.time<=result.goldTime)?'gold':p.hp/kit.hp>=.4?'silver':'bronze'):null;
       sfx(won?'level':'over');
       status.textContent=(won?'Challenge cleared! ':'Try again! ')+(reason||'')+' '+result.time.toFixed(2)+'s · '+kills+' / '+(totalEnemies+extra)+' defeated · '+collected+' collected · '+heals+' heals used · '+Math.ceil(p.hp)+' health left. No campaign rewards.';
       if(options.onFinish)options.onFinish(Object.assign({},result));
@@ -913,14 +914,14 @@ var GRChallengePlay = (function(){
           if(result.medal){const mc={gold:['#f2c94c','#a87a18'],silver:['#d8dde4','#7a828c'],bronze:['#d08a4a','#7a4a20']}[result.medal];
             ctx.fillStyle='#b24d36';ctx.beginPath();ctx.moveTo(-150,-70);ctx.lineTo(-138,-30);ctx.lineTo(-126,-70);ctx.fill();ctx.fillStyle='#3a6ab0';ctx.beginPath();ctx.moveTo(-138,-70);ctx.lineTo(-126,-30);ctx.lineTo(-114,-70);ctx.fill();
             ctx.fillStyle=mc[1];ctx.beginPath();ctx.arc(-132,-14,24,0,Math.PI*2);ctx.fill();ctx.fillStyle=mc[0];ctx.beginPath();ctx.arc(-132,-14,19,0,Math.PI*2);ctx.fill();
-            ctx.fillStyle=mc[1];ctx.font='bold 12px sans-serif';ctx.fillText(result.medal.toUpperCase(),-132,-10);ctx.fillStyle='#efe6d4';ctx.font='12px sans-serif';ctx.fillText(result.medal==='gold'?'health 75%+':result.medal==='silver'?'health 40%+':'cleared',-132,26);}
-          const rows=[['Time',result.time.toFixed(1)+'s'],['Defeated',kills+' / '+(totalEnemies+extra)],['Coins',String(collected)],[crates.length?'Heals · crates':'Heals used',crates.length?heals+' · '+broken+' / '+crates.length:String(heals)],['Health left',Math.ceil(p.hp)+' / '+kit.hp]];
+            ctx.fillStyle=mc[1];ctx.font='bold 12px sans-serif';ctx.fillText(result.medal.toUpperCase(),-132,-10);ctx.fillStyle='#efe6d4';ctx.font='12px sans-serif';ctx.fillText(result.medal==='gold'?'health 75%+'+(result.goldTime?' in '+result.goldTime+'s':''):result.medal==='silver'?(result.goldTime&&p.hp/kit.hp>=.75?'gold needs '+result.goldTime+'s':'health 40%+'):'cleared',-132,26);}
+          const rows=[['Time',result.time.toFixed(1)+'s'+(result.goldTime?' · gold '+result.goldTime+'s':'')],['Defeated',kills+' / '+(totalEnemies+extra)],['Coins',String(collected)],[crates.length?'Heals · crates':'Heals used',crates.length?heals+' · '+broken+' / '+crates.length:String(heals)],['Health left',Math.ceil(p.hp)+' / '+kit.hp]];
           ctx.font='16px sans-serif';rows.forEach((r,i)=>{ctx.textAlign='left';ctx.fillStyle='#c8b89a';ctx.fillText(r[0],-60,-40+i*26);ctx.textAlign='right';ctx.fillStyle='#efe6d4';ctx.fillText(r[1],180,-40+i*26);});
           ctx.textAlign='center';ctx.fillStyle='#c8b89a';ctx.font='14px sans-serif';ctx.fillText('Retry, or go back to the builder',0,126);
         }else{ctx.fillStyle='#efe6d4';ctx.font='18px sans-serif';ctx.fillText('Press Resume, Esc or Start when ready',0,-30);ctx.fillStyle='#c8b89a';ctx.font='15px sans-serif';ctx.fillText(waveWords(Math.min(wave,level.waves.length-1))?'Wave '+Math.max(1,wave)+': '+waveWords(Math.max(0,wave-1)):'',0,10);}
         ctx.restore();
       }
-      const lim=level.objective.limit&&level.objective.type!=='survive'?level.objective.limit:0,objective=OBJ_WORDS[level.objective.type]+(lim?' within '+lim+'s ('+Math.max(0,lim-time).toFixed(0)+'s left)':'');
+      const lim=level.objective.limit&&level.objective.type!=='survive'?level.objective.limit:0,objective=OBJ_WORDS[level.objective.type]+(lim?' within '+lim+'s ('+Math.max(0,lim-time).toFixed(0)+'s left)':'')+(level.objective.goldTime&&level.objective.type!=='survive'?' · gold in '+level.objective.goldTime+'s':'');
       hud.textContent='Health '+Math.ceil(p.hp)+' / '+kit.hp+' · '+time.toFixed(1)+'s · Wave '+(survive?wave+(enemies.length?0:1):Math.min(wave+(!enemies.length&&wave<level.waves.length?1:0),level.waves.length)+' / '+level.waves.length)+' · '+kills+' defeated · '+collected+' collected — '+objective;
       hpMeter.bar.value=p.hp/kit.hp;hpMeter.text.textContent='Health '+Math.ceil(p.hp)+' / '+kit.hp;
       const goal=level.objective.type==='clear'?kills/(totalEnemies+extra):level.objective.type==='survive'?time/level.objective.target:level.objective.type==='collect'?collected/level.objective.target:level.objective.type==='hunt'?kills/level.objective.target:ended&&result.won?1:0;
