@@ -24,28 +24,28 @@ window.GRWasm = (function(){
     const ex = new WebAssembly.Instance(mod, {}).exports;
     return { ex: ex, mem: function(){ return new Uint8Array(ex.memory.buffer); } };
   }
-  function run(primer, input, mode, n){
+  function run(primer, input, mode, n, md){
     const i = inst(), ex = i.ex, m = i.mem();
     if (input.length > ex.in_max() || primer.length > 65536) return null;
     m.set(primer, ex.primer_ptr()); m.set(input, ex.in_ptr());
-    const r = mode ? ex.encode(primer.length, input.length) : ex.decode(primer.length, input.length, n);
+    const r = mode ? ex.encode(primer.length, input.length, md) : ex.decode(primer.length, input.length, n, md);
     if (r < 0) return null;
     return m.slice(ex.out_ptr(), ex.out_ptr() + r);
   }
-  W.encode = function(primer, raw){                                              /* raw JSON bytes -> coder body, or null if it does not fit or does not read back exactly */
+  W.encode = function(primer, raw, md){                                              /* raw JSON bytes -> coder body, or null if it does not fit or does not read back exactly */
     const i = inst(), ex = i.ex, m = i.mem(), n = raw.length;
     if (n > ex.in_max() || primer.length > 65536) return null;
     m.set(primer, ex.primer_ptr()); m.set(raw, ex.in_ptr());
-    const len = ex.encode(primer.length, n);
+    const len = ex.encode(primer.length, n, md|0);
     if (len < 0) return null;
     const body = m.slice(ex.out_ptr(), ex.out_ptr() + len);
     m.set(body, ex.in_ptr());                                                      /* the same instance decodes it again (never trust a new codec blindly) */
-    if (ex.decode(primer.length, len, n) !== n) return null;
+    if (ex.decode(primer.length, len, n, md|0) !== n) return null;
     const back = m.subarray(ex.out_ptr(), ex.out_ptr() + n);
     for (let k = 0; k < n; k++) if (back[k] !== raw[k]) return null;
     return body;
   };
-  W.decode = function(primer, body, n){ return run(primer, body, 0, n); };       /* body + length -> raw bytes */
+  W.decode = function(primer, body, n, md){ return run(primer, body, 0, n, md|0); };       /* body + length -> raw bytes */
   try {
     if (typeof WebAssembly === 'object' && WebAssembly.compile && typeof atob === 'function'){
       const s = atob(B64), b = new Uint8Array(s.length);

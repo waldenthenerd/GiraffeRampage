@@ -71,7 +71,26 @@ try {
     out.wasmReads = decJs === JSON.stringify(d2) && decWasm === JSON.stringify(d2);
     out.wasmFlip = GRSave.decode(flip) === null && GRSave.decode(big.slice(0, big.length - 30)) === null;
   } else { out.wasmSame = out.wasmReads = out.wasmFlip = true; }
+  /* 8. GR4 (read now, written once WRITE4 is turned on): a golden code pins the format, a big save round trips and comes out much smaller than GR3, wasm and JavaScript give the same text, odd numbers survive, damage gives null, and Save.load reads a stored GR4 save */
+  var gold4 = { gold: 123456, best: 98765, gear: { 'herdhide:cape': 1, 'sunforged:weapon': 1 }, ach: { first_kill: 1761400000000 }, name: 'Glimmer ’ é 😀', list: [1, 2.5, -3, null, true, false], big: 4294967296123 };
+  var GOLDEN4 = 'GR4:P$Y4=&5+\'a%zyByC`\'1IOQ#M0%n7)(.]/~{@*e9R0BI{_CYqi6^lJXRP6dG$BjJ[ab-5xO-VBEd%8i|H_,Hn74Rvd^Syg`p=gh/v2w(U(THbjc#Y>';
+  var w4 = window.GRWasm, usedWasm = !!(w4 && w4.ready), e4 = GRSave.encode4(gold4);
+  out.golden4 = e4 === GOLDEN4 && JSON.stringify(GRSave.decode(GOLDEN4)) === JSON.stringify(gold4);
+  var big4 = GRSave.encode4(d);
+  out.gr4Round = big4.indexOf('GR4:') === 0 && JSON.stringify(GRSave.decode(big4)) === JSON.stringify(d);
+  out.gr4Smaller = big4.length < big.length * 0.8;
+  out.sizes4 = { gr3: big.length, gr4: big4.length, fresh: GRSave.encode4(JSON.parse(JSON.stringify(Save.data))).length };
+  if (usedWasm){
+    w4.ready = false; GRSave.encode4({ z: 1 }); var js4 = GRSave.encode4(d), jsGold4 = GRSave.encode4({ gold: 123456, best: 98765, gear: { 'herdhide:cape': 1, 'sunforged:weapon': 1 }, ach: { first_kill: 1761400000000 }, name: 'Glimmer ’ é 😀', list: [1, 2.5, -3, null, true, false], big: 4294967296123 });
+    var jsRead = JSON.stringify(GRSave.decode(big4)) === JSON.stringify(d); w4.ready = true;
+    out.gr4Same = js4 === big4 && jsGold4 === GOLDEN4 && jsRead;
+  } else out.gr4Same = true;
+  var odd = { a: 0, b: 65535, c: 65536, d: 4294967295, e: 4294967296, f: 1e15, g: 999999999999999, h: 1e16, i: -70000, j: 1.5, k: 0.00012345678, m: '12345678901 "x" \\ é 長', n: [100000, 1700000000000, null, true], o: 1e21, q: { '999999': 8888888888888 } };
+  out.gr4Odd = JSON.stringify(GRSave.decode(GRSave.encode4(odd))) === JSON.stringify(odd);
+  out.gr4Damage = GRSave.decode(big4.slice(0, 40) + (big4.charAt(40) === 'A' ? 'B' : 'A') + big4.slice(41)) === null && GRSave.decode(big4.slice(0, big4.length - 30)) === null && GRSave.decode('GR4:~~~~~~~~~~') === null && GRSave.decode('GR4:') === null;
+  localStorage.setItem(KEY, JSON.stringify(big4)); Save.load();
+  out.gr4Loads = Save.data.gold === 48213977 && Save.data.meta[META[0].id] === d.meta[META[0].id] && GRPack.pending() === false && GRSave.flush() === false;
 } catch (e) { out.errs.push('threw: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
 out.pass = !!(out.golden && out.goldenReads && out.alphabet && out.bigGr3 && out.bigRound && out.smaller && out.writeIsFast && out.flushed && out.nowGr3 && out.loadedSame && out.flushIdle && out.flushStale && out.autoOn && out.gr2Pending && out.gr2Flushed && out.gr2NowGr3 && out.plainNowGr3 && out.gr3Left &&
-  out.readsGr2 && out.readsPlain && out.flipNull && out.cutNull && out.lieNull && out.fast && out.keptAside && out.stable && out.wasmReady && out.wasmSame && out.wasmReads && out.wasmFlip && !out.errs.length);
+  out.readsGr2 && out.readsPlain && out.flipNull && out.cutNull && out.lieNull && out.fast && out.keptAside && out.stable && out.golden4 && out.gr4Round && out.gr4Smaller && out.gr4Same && out.gr4Odd && out.gr4Damage && out.gr4Loads && out.wasmReady && out.wasmSame && out.wasmReads && out.wasmFlip && !out.errs.length);
 QA.done(out);

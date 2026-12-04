@@ -1,4 +1,4 @@
-/* GR3 save packer, the context-mixing model and arithmetic coder of js/core/01b-savepack.js written in C for WebAssembly.
+/* GR3 and GR4 save packer (mode 0 and 1), the context-mixing model and arithmetic coder of js/core/01b-savepack.js written in C for WebAssembly.
    It must give exactly the same bits as the JavaScript model (the format is the same: a save packed by either is read by either), so every
    step below is a line-for-line copy of the JS, in 32-bit integer arithmetic. Build: bash tools/wasm/build.sh (clang, no libraries). */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef int i32; typedef long long i64; typedef unsigned long long u64;
@@ -8,11 +8,15 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; 
 #define NCTX 8
 #define NIN (NCTX + 2)
 #define LIMIT_N 127
+#define APMR 6
+#define LR3 6      /* GR3: mixer learning rate */
+#define LR4P 96    /* GR4: while reading the primer */
+#define LR4D 192   /* GR4: while coding the save (the mixer has to learn the save quickly) */
 #define MINLEN 6
 #define MTB 18
 #define BUFMAX ((1 << 20) + (1 << 16))
 #define OFF2 (256 + 65536)
-#define TOTAL (OFF2 + 6 * TSZ)
+#define TOTAL (OFF2 + (NCTX - 2) * TSZ)
 
 static u32 tp[TOTAL];
 static i32 mixW[256 * NIN], mixW2[1024 * NIN];
@@ -32,6 +36,7 @@ static u8 primer[1 << 16];
 static u8 inbuf[BUFMAX];
 static u8 outbuf[(1 << 21)];
 
+static i32 mode, flatLeft, isFlat, lr = LR3;
 static i32 pos, c0, bit, mptr, mlen, inStr, esc, sp, mi, mexp, ws, ws2, pm, pm2, a1, a2, w1;
 static u32 kh, vh, vlen, lastStr, sh, c1, ph;
 
@@ -75,6 +80,7 @@ static void reset(void){
   }
   dirty = 1;
   pos = 0; c0 = 1; bit = 0; mptr = 0; mlen = 0; kh = 0; vh = 0; vlen = 0; inStr = 0; esc = 0; lastStr = 0; sh = 0; c1 = 0; ph = 0; sp = 0;
+  flatLeft = 0; isFlat = 0;
   pm = pm2 = 2048; a1 = a2 = w1 = 0; mi = -1; mexp = 0; ws = ws2 = 0;
   byteContexts();
 }
@@ -89,6 +95,8 @@ static void ctxIndex(void){
 }
 
 static i32 predict(void){
+  isFlat = mode && flatLeft > 0;
+  if (isFlat) return 2048;                                                    /* GR4: the low bytes of a big number are noise: a fair coin, no learning */
   ctxIndex();
   for (int i = 0; i < NCTX; i++) x[i] = stretchT[tp[idx[i]] >> 20];
   mi = -1; x[NCTX] = 0;
@@ -139,32 +147,36 @@ static void endByte(i32 c){
     }
     mtab[h] = pos;
   }
+  if (mode && !inStr && c >= 1 && c <= 6) flatLeft = c;                      /* GR4: a marker byte says how many noise bytes follow */
   byteContexts();
 }
 
 static void update(i32 y){
+  if (isFlat){ c0 = (c0 << 1) | y; bit++; if (bit == 8){ flatLeft--; c0 = 1; bit = 0; } return; }   /* flat bytes are not kept in the history either */
   i32 t = y ? 65535 : 0;
   for (int i = 0; i < NCTX; i++){
     i32 j = idx[i]; u32 v = tp[j]; i32 c = (i32)(v & 65535), pv = (i32)(v >> 16);
     tp[j] = ((u32)(pv + (((t - pv) * RATE[c]) >> 15)) << 16) | (u32)(c < LIMIT_N ? c + 1 : c);
   }
   if (mi >= 0) mmp[mi] = (u16)(mmp[mi] + ((((y == mexp) ? 65535 : 0) - (i32)mmp[mi]) >> 6));
-  i32 e1 = ((y << 12) - pm) * 6, e2 = ((y << 12) - pm2) * 6;
+  i32 e1 = ((y << 12) - pm) * lr, e2 = ((y << 12) - pm2) * lr;
   for (int i = 0; i < NIN; i++){
     i32 xi = x[i];
     mixW[ws + i] += (xi * e1 + 0x8000) >> 16;
     mixW2[ws2 + i] += (xi * e2 + 0x8000) >> 16;
   }
   i32 k = w1 >> 6;
-  apm1[a1 + k] = (u16)(apm1[a1 + k] + ((t - (i32)apm1[a1 + k]) >> 6));
-  apm2[a2 + k] = (u16)(apm2[a2 + k] + ((t - (i32)apm2[a2 + k]) >> 6));
+  apm1[a1 + k] = (u16)(apm1[a1 + k] + ((t - (i32)apm1[a1 + k]) >> APMR));
+  apm2[a2 + k] = (u16)(apm2[a2 + k] + ((t - (i32)apm2[a2 + k]) >> APMR));
   c0 = (c0 << 1) | y; bit++;
   if (bit == 8) endByte(c0 & 255);
 }
 
 static void prime(i32 n){
+  lr = mode ? LR4P : LR3;
   for (int k = 0; k < n; k++){
     i32 c = primer[k];
+    if (mode){ for (int i = 7; i >= 0; i--){ predict(); update((c >> i) & 1); } continue; }   /* GR4: the primer trains everything, the mixer and refiners too */
     for (int i = 7; i >= 0; i--){
       ctxIndex();
       i32 y = (c >> i) & 1, t = y ? 65535 : 0;
@@ -184,9 +196,10 @@ u8 *primer_ptr(void){ return primer; }
 i32 in_max(void){ return BUFMAX - (1 << 16); }
 
 /* inbuf[0..n) -> outbuf, returns the body length (-1 if it does not fit) */
-i32 encode(i32 plen, i32 n){
+i32 encode(i32 plen, i32 n, i32 md){
+  mode = md;
   if (plen < 0 || plen > (1 << 16) || n < 0 || n > (1 << 20) || plen + n > BUFMAX) return -1;
-  reset(); prime(plen);
+  reset(); prime(plen); lr = mode ? LR4D : LR3;
   i32 o = 0; u32 x1 = 0, x2 = 0xFFFFFFFFu;
   for (i32 k = 0; k < n; k++){
     i32 c = inbuf[k];
@@ -207,9 +220,10 @@ i32 encode(i32 plen, i32 n){
 }
 
 /* inbuf[0..dlen) is the body; writes n bytes to outbuf */
-i32 decode(i32 plen, i32 dlen, i32 n){
+i32 decode(i32 plen, i32 dlen, i32 n, i32 md){
+  mode = md;
   if (plen < 0 || plen > (1 << 16) || n < 0 || n > (1 << 20) || plen + n > BUFMAX || dlen < 0 || dlen > BUFMAX) return -1;
-  reset(); prime(plen);
+  reset(); prime(plen); lr = mode ? LR4D : LR3;
   u32 x1 = 0, x2 = 0xFFFFFFFFu, xv = 0; i32 ip = 0;
   for (int j = 0; j < 4; j++) xv = (xv << 8) | (ip < dlen ? inbuf[ip++] : 0);
   for (i32 k = 0; k < n; k++){

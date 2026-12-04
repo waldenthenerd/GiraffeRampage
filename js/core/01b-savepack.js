@@ -21,15 +21,18 @@
    as GR2 at once and repacked as GR3 a few seconds later (see "Writing"); GR2 and plain JSON saves are still read. Anything that does not come back
    exactly (or fails its check) is not used: the writer keeps GR2, the reader says "unreadable" and the game keeps the raw text aside.
 
+   GR4 (smaller again, "GR4:" + base 91 text): the same model with a bigger primer (a whole fresh save is part of it), a mixer that is trained on the primer and learns faster, and the noise
+   in big numbers coded as fair coin flips; explained above "Writing" below. It is read now and written once WRITE4 is turned on.
+
    window.GRSave is the public face of this, for the hosting page and for tests:
        GRSave.key            the localStorage key
        GRSave.encode(obj)    object -> "GR3:..." string (slow: a few hundred ms; Save.write uses the fast GR2 and repacks later)
-       GRSave.decode(str)    "GR3:..." or "GR2:..." string, a JSON string literal of one, or a JSON object text -> object (or null)
+       GRSave.decode(str)    "GR4:...", "GR3:..." or "GR2:..." string, a JSON string literal of one, or a JSON object text -> object (or null)
        GRSave.read()         the current save in localStorage as an object (or null)
        GRSave.flush()        repack the last write as GR3 now (true if it did)
        GRSave.stats(obj)     { json, packed, ratio } sizes in characters, for the given object (default: the live save) */
 const GRPack = (function(){
-  const MAGIC = 'GR2:', MAGIC3 = 'GR3:', LIMIT = 65536 - 256;
+  const MAGIC = 'GR2:', MAGIC3 = 'GR3:', MAGIC4 = 'GR4:', LIMIT = 65536 - 256;
   const bitLen = function(v){ return 32 - Math.clz32(v); };
   const widthFor = function(j){ return Math.max(9, bitLen(256 + j - 1)); };            /* width of the j-th code since the dictionary was last emptied */
   function b64(bytes){
@@ -219,7 +222,7 @@ const GRPack = (function(){
   const OFF = [0, 256, 256 + 65536], BUFMAX = (1 << 20) + (1 << 16);
   for (let i = 3; i < NCTX; i++) OFF.push(OFF[i - 1] + TSZ);
   const TOTAL = OFF[NCTX - 1] + TSZ;
-  function makeModel(){
+  function makeModel(md){                                                     /* md 0 = GR3, 1 = GR4 (see "GR4" below) */
     const tp = new Uint32Array(TOTAL), base = new Int32Array(NCTX);                      /* a slot: probability in the top 16 bits, how often it was seen in the low 16 */
     const mixW = new Int32Array(256 * NIN), mixW2 = new Int32Array(1024 * NIN);
     const apm1 = new Uint16Array(65536 * 33), apm2 = new Uint16Array(65536 * 33);
@@ -227,7 +230,7 @@ const GRPack = (function(){
     const idx = new Int32Array(NCTX), hs = new Int32Array(NCTX), x = new Int32Array(NIN);
     let pos = 0, c0 = 1, bit = 0, mptr = 0, mlen = 0, kh = 0, vh = 0, vlen = 0, inStr = 0, esc = 0, lastStr = 0, sh = 0, c1 = 0, ph = 0, sp = 0;
     const stack = new Int32Array(64);
-    let pm = 2048, pm2 = 2048, a1 = 0, a2 = 0, w1 = 0, mi = -1, mexp = 0, ws = 0, ws2 = 0;
+    let pm = 2048, pm2 = 2048, a1 = 0, a2 = 0, w1 = 0, mi = -1, mexp = 0, ws = 0, ws2 = 0, lr = 6, flatLeft = 0, isFlat = false;
     let snap = null;
     function resetAll(){
       tp.fill(0x80000000);
@@ -237,7 +240,7 @@ const GRPack = (function(){
       for (let n = 33; n < apm1.length; n *= 2) apm1.copyWithin(n, 0, Math.min(n, apm1.length - n));                  /* every context starts from the same curve */
       apm2.set(apm1);
       mmp.fill(49152); mtab.fill(0); buf.fill(0);
-      pos = 0; c0 = 1; bit = 0; mptr = 0; mlen = 0; kh = 0; vh = 0; vlen = 0; inStr = 0; esc = 0; lastStr = 0; sh = 0; c1 = 0; ph = 0; sp = 0;
+      pos = 0; c0 = 1; bit = 0; mptr = 0; mlen = 0; kh = 0; vh = 0; vlen = 0; inStr = 0; esc = 0; lastStr = 0; sh = 0; c1 = 0; ph = 0; sp = 0; flatLeft = 0; isFlat = false;
       byteContexts();
     }
     function byteContexts(){                                                  /* contexts that only change when a whole byte has been coded */
@@ -259,6 +262,8 @@ const GRPack = (function(){
       for (let i = 2; i < NCTX; i++) idx[i] = base[i] + nib;
     }
     function predict(){
+      isFlat = md && flatLeft > 0;
+      if (isFlat) return 2048;                                                /* GR4: the low bytes of a big number are noise: a fair coin, no learning */
       ctxIndex();
       for (let i = 0; i < NCTX; i++) x[i] = stretchT[tp[idx[i]] >>> 20];
       mi = -1; x[NCTX] = 0;
@@ -284,13 +289,14 @@ const GRPack = (function(){
       return pr < 1 ? 1 : pr > 4095 ? 4095 : pr;
     }
     function update(y){
+      if (isFlat){ c0 = (c0 << 1) | y; bit++; if (bit === 8){ flatLeft--; c0 = 1; bit = 0; } return; }      /* flat bytes are not kept in the history either */
       const t = y ? 65535 : 0;
       for (let i = 0; i < NCTX; i++){
         const j = idx[i], v = tp[j], c = v & 65535, pv = v >>> 16;
         tp[j] = ((pv + (((t - pv) * RATE[c]) >> 15)) << 16 | (c < LIMIT_N ? c + 1 : c)) >>> 0;
       }
       if (mi >= 0) mmp[mi] += (((y === mexp) ? 65535 : 0) - mmp[mi]) >> 6;
-      const e1 = ((y << 12) - pm) * 6, e2 = ((y << 12) - pm2) * 6;
+      const e1 = ((y << 12) - pm) * lr, e2 = ((y << 12) - pm2) * lr;
       for (let i = 0; i < NIN; i++){
         const xi = x[i];
         mixW[ws + i] += (xi * e1 + 0x8000) >> 16;
@@ -315,6 +321,7 @@ const GRPack = (function(){
         else if (c === 125 || c === 93){ ph = sp > 0 ? stack[--sp] : 0; }
       }
       else { vh = Math.imul(vh ^ c, 0x01000193); vlen = vlen < 255 ? vlen + 1 : 255; }
+      if (md && !inStr && c >= 1 && c <= 6) flatLeft = c;                      /* GR4: a marker byte says how many noise bytes follow */
       if (mlen > 0 && buf[mptr] === c){ mlen++; mptr++; } else mlen = 0;
       if (pos >= MINLEN){
         let h = 0; for (let i = 1; i <= MINLEN; i++) h = Math.imul(h ^ buf[pos - i], 0x01000193);
@@ -327,7 +334,13 @@ const GRPack = (function(){
       }
       byteContexts();
     }
-    function prime(bytes){                                                      /* the primer only trains the counters and the match model: the mixer and refiners learn from the save itself */
+    function prime(bytes){
+      if (md){                                                                /* GR4: the primer trains everything, the mixer and refiners too */
+        lr = 96;
+        for (let k = 0; k < bytes.length; k++) for (let i = 7; i >= 0; i--){ predict(); update((bytes[k] >> i) & 1); }
+        lr = 192; return;
+      }
+      /* GR3: the primer only trains the counters and the match model: the mixer and refiners learn from the save itself */
       for (let k = 0; k < bytes.length; k++){
         const c = bytes[k];
         for (let i = 7; i >= 0; i--){
@@ -344,12 +357,12 @@ const GRPack = (function(){
     }
     function vars(){ return [pos, c0, bit, mptr, mlen, kh, vh, vlen, inStr, esc, lastStr, sh, ph, sp, stack.slice()]; }
     return {
-      begin: function(){ resetAll(); prime(PRIMER_BYTES()); },                    /* a fresh model that has read the primer */
+      begin: function(bytes){ resetAll(); prime(bytes || PRIMER_BYTES()); },                    /* a fresh model that has read the primer */
       mark: function(){ snap = { tp: tp.slice(), mixW: mixW.slice(), mixW2: mixW2.slice(), apm1: apm1.slice(), apm2: apm2.slice(), mmp: mmp.slice(), mtab: mtab.slice(), buf: buf.slice(0, pos), v: vars() }; },
       rewind: function(){                                                         /* back to the marked state (the primed model), without reading the primer again */
         tp.set(snap.tp); mixW.set(snap.mixW); mixW2.set(snap.mixW2); apm1.set(snap.apm1); apm2.set(snap.apm2); mmp.set(snap.mmp); mtab.set(snap.mtab);
         buf.fill(0); buf.set(snap.buf); const v = snap.v;
-        pos = v[0]; c0 = v[1]; bit = v[2]; mptr = v[3]; mlen = v[4]; kh = v[5]; vh = v[6]; vlen = v[7]; inStr = v[8]; esc = v[9]; lastStr = v[10]; sh = v[11]; ph = v[12]; sp = v[13]; stack.set(v[14]);
+        pos = v[0]; c0 = v[1]; bit = v[2]; mptr = v[3]; mlen = v[4]; kh = v[5]; vh = v[6]; vlen = v[7]; inStr = v[8]; esc = v[9]; lastStr = v[10]; sh = v[11]; ph = v[12]; sp = v[13]; stack.set(v[14]); flatLeft = 0; isFlat = false;
         byteContexts();
       },
       predict: predict, update: update
@@ -460,11 +473,117 @@ const GRPack = (function(){
   function decode3(str){
     return readCode3(null, str);                                              /* wasm when it is ready, else the JavaScript model (made inside) */
   }
+
+  /* ---- GR4: the same model with three changes (the format of a save is "GR4:" + base 91 text, like GR3) ----
+     1. The primer is bigger: PRIMER, then PRIMER4, a frozen copy of a brand-new save (every field the game writes, in its default state), so the model knows
+        every field name and its usual value (new saves pack to a few dozen characters, and a save of any age to about half of what GR3 needed). NEVER EDIT PRIMER4.
+     2. The primer trains the whole model, the mixer and refiners too, and the mixer then learns the save itself faster (learning rate 96 while reading the primer, 192 after).
+     3. A whole number of 16 bits or more (65,536 and up: a timestamp, gold, a kill count) is split in two before coding: its top part stays as decimal text and its low bytes (one to
+        four, the part that is noise) follow a marker byte (1 to 4, the count of those bytes) and are coded as fair coin flips, one bit each, never learned and not kept
+        in the model's history. Only numbers as JSON.stringify writes them (no sign, no fraction, no exponent, 15 digits at most) are split.
+     The header is [number of bytes after splitting, a 7-bit varint] [16-bit check of the original text] [arithmetic-coded body]. */
+  const PRIMER4 =
+    '{\"inputMode\":\"mouse\",\"gold\":0,\"gems\":0,\"meta\":{},\"gear\":{},\"equipped\":{\"cape\":null,\"weapon\":null,\"armor\":null},\"equippedTrinkets\":[],\"best\":0,\"bestWav' +
+    'e\":0,\"runs\":0,\"totalKills\":0,\"chaptersComplete\":0,\"chapter1Complete\":false,\"chapter2Complete\":false,\"chapter3Complete\":false,\"chapter4Complete\":false,' +
+    '\"chapter5Complete\":false,\"chapter6Complete\":false,\"chapter7Complete\":false,\"chapter8Complete\":false,\"chapter9Complete\":false,\"chapter10Complete\":false' +
+    ',\"enginePart\":false,\"spaceplane\":0,\"homecoming\":false,\"grubs\":0,\"city\":{},\"chapter11Complete\":false,\"chapter12Complete\":false,\"chapter13Complete\":fals' +
+    'e,\"chapter14Complete\":false,\"chapter15Complete\":false,\"chapter16Complete\":false,\"siegeHeldBest\":0,\"siegeFlawless\":false,\"siegeBld\":{\"hall\":{\"b\":0,\"t\":' +
+    '0},\"library\":{\"b\":0,\"t\":0},\"post\":{\"b\":0,\"t\":0},\"lighthouse\":{\"b\":0,\"t\":0},\"mission\":{\"b\":0,\"t\":0}},\"chapter17Complete\":false,\"chapter18Complete\":fals' +
+    'e,\"chapter19Complete\":false,\"skyBestWave\":0,\"skyEscorts\":false,\"skyClean\":false,\"skyAim\":true,\"skyRuns\":0,\"isleClean\":0,\"isleDry\":false,\"isleNotes\":0,' +
+    '\"fortChaosBest\":0,\"fortBadges\":0,\"fortBestWave\":0,\"siegeMil\":{},\"mutationVial\":false,\"iron\":0,\"argon\":0,\"marsUp\":{},\"mutations\":{},\"mutUses\":0,\"vials\"' +
+    ':0,\"vialGiven\":false,\"squad\":{},\"sulfur\":0,\"basalt\":0,\"venusUp\":{},\"antsUnlocked\":false,\"food\":0,\"ants\":{\"soldier\":0,\"distractor\":0,\"shooter\":0},\"crat' +
+    'esOpened\":0,\"wheelKeys\":0,\"lastWheelKeyAt\":0,\"spottedKeys\":0,\"lastSpottedKeyAt\":0,\"runSave\":null,\"combos\":{},\"fusions\":0,\"mastered\":{},\"comboClaims\":{' +
+    '},\"bestiary\":{\"creatures\":{},\"cards\":{}},\"lastForageAt\":0,\"menuChapter\":1,\"muted\":false,\"autoKick\":true,\"aimMode\":\"cursor\",\"ach\":{},\"gagsDone\":0,\"camp' +
+    'Last\":0,\"campRate\":0,\"campCap\":0,\"campProg\":0,\"campCrates\":0,\"campOpened\":0,\"campCollects\":0,\"campGoldTotal\":0,\"campFullOnce\":false,\"campBankH\":0,\"cam' +
+    'pBankGold\":0,\"campBankProg\":0,\"songsHeard\":null,\"gad\":{\"own\":{\"phone\":0,\"buds\":0,\"cam\":0,\"lamp\":0},\"on\":{\"phone\":1,\"buds\":1,\"cam\":1,\"lamp\":1},\"hi\":{\"b' +
+    'locks\":0,\"snake\":0},\"ate\":{},\"song\":\"\",\"mode\":\"one\",\"mail\":{\"read\":{},\"got\":{}},\"news\":{\"d\":\"\",\"base\":{},\"q\":0,\"done\":0,\"got\":0},\"meal\":\"\"},\"addons\":{' +
+    '},\"hintsSeen\":{},\"gearLv\":{},\"cratePity\":{},\"town\":{\"found\":{},\"bond\":{},\"err\":{},\"talk\":{},\"gift\":{},\"vis\":{},\"night\":{},\"done\":{},\"tips\":{},\"n\":{},\"' +
+    'daily\":{\"d\":\"\",\"dig\":[],\"got\":[],\"dot\":0,\"n\":0},\"last\":\"square\",\"gym\":{\"pass\":0,\"day\":\"\",\"sk\":{\"free\":{\"l\":0,\"xp\":0},\"tread\":{\"l\":0,\"xp\":0},\"bench\":{\"' +
+    'l\":0,\"xp\":0},\"bag\":{\"l\":0,\"xp\":0},\"row\":{\"l\":0,\"xp\":0},\"yoga\":{\"l\":0,\"xp\":0},\"pull\":{\"l\":0,\"xp\":0},\"bike\":{\"l\":0,\"xp\":0},\"ring\":{\"l\":0,\"xp\":0},\"sauna\"' +
+    ':{\"l\":0,\"xp\":0}},\"reps\":0,\"spent\":0,\"rk\":{}},\"uni\":{\"fac\":{\"giraffe\":{\"l\":0,\"xp\":0},\"earth\":{\"l\":0,\"xp\":0},\"bio\":{\"l\":0,\"xp\":0},\"chem\":{\"l\":0,\"xp\":0},' +
+    '\"maths\":{\"l\":0,\"xp\":0},\"phys\":{\"l\":0,\"xp\":0},\"space\":{\"l\":0,\"xp\":0},\"geo\":{\"l\":0,\"xp\":0}},\"deg\":{},\"badge\":{},\"rk\":{},\"seen\":{},\"read\":{},\"lec\":{},\"fa' +
+    'cts\":{},\"buff\":{},\"n\":{},\"day\":\"\",\"lamps\":0,\"bought\":0},\"car\":{\"own\":0,\"col\":0,\"owned\":{},\"sel\":\"runabout\"},\"sea\":{\"own\":{},\"sel\":\"\",\"fish\":0,\"crab\":0' +
+    ',\"map\":\"\"}},\"mini\":{\"own\":{},\"best\":{},\"stars\":{},\"last\":0,\"plays\":0,\"hat\":\"\",\"boot\":\"\"},\"wardSeen\":{}}';
+  function flatSplit(text){                                                   /* JSON text -> bytes with big numbers split (see 3 above) */
+    const b = new TextEncoder().encode(text), out = [];
+    let inS = false, es = false;
+    for (let p = 0; p < b.length;){
+      const c = b[p];
+      if (inS){ out.push(c); if (es) es = false; else if (c === 92) es = true; else if (c === 34) inS = false; p++; continue; }
+      if (c === 34){ inS = true; out.push(c); p++; continue; }
+      if (c >= 48 && c <= 57){
+        let q = p; while (q < b.length && b[q] >= 48 && b[q] <= 57) q++;
+        const nx = b[q], pv = p > 0 ? b[p - 1] : 0, nd = q - p;
+        if (pv !== 45 && pv !== 46 && nx !== 46 && nx !== 101 && nx !== 69 && nd <= 15 && !(nd > 1 && b[p] === 48)){
+          let v = 0; for (let k = p; k < q; k++) v = v * 10 + (b[k] - 48);
+          const bl = v >= 4294967296 ? 64 - Math.clz32(Math.floor(v / 4294967296)) : 32 - Math.clz32(v), f = Math.min(4, Math.floor((bl - 8) / 8));
+          if (f >= 1){
+            const hi = Math.floor(v / Math.pow(256, f)); let lo = v - hi * Math.pow(256, f); const lb = [];
+            for (let k = 0; k < f; k++){ lb.unshift(lo % 256); lo = Math.floor(lo / 256); }
+            const hs = String(hi); for (let k = 0; k < hs.length; k++) out.push(hs.charCodeAt(k));
+            out.push(f); for (let k = 0; k < f; k++) out.push(lb[k]);
+            p = q; continue;
+          }
+        }
+        while (p < q){ out.push(b[p]); p++; } continue;
+      }
+      out.push(c); p++;
+    }
+    return Uint8Array.from(out);
+  }
+  function flatJoin(b){                                                       /* the reverse: bytes -> the JSON text's bytes (throws if it is not a valid stream) */
+    const out = []; let inS = false, es = false;
+    for (let p = 0; p < b.length; p++){
+      const c = b[p];
+      if (inS){ out.push(c); if (es) es = false; else if (c === 92) es = true; else if (c === 34) inS = false; continue; }
+      if (c === 34){ inS = true; out.push(c); continue; }
+      if (c >= 1 && c <= 4){
+        let s = out.length; while (s > 0 && out[s - 1] >= 48 && out[s - 1] <= 57) s--;
+        if (s === out.length || p + c >= b.length || out.length - s > 15) throw new Error('flat');
+        let hi = 0; for (let k = s; k < out.length; k++) hi = hi * 10 + (out[k] - 48);
+        let v = hi; for (let k = 1; k <= c; k++) v = v * 256 + b[p + k];
+        out.length = s; const t = String(v); for (let k = 0; k < t.length; k++) out.push(t.charCodeAt(k));
+        p += c; continue;
+      }
+      out.push(c);
+    }
+    return Uint8Array.from(out);
+  }
+  let primer4 = null;
+  const PRIMER4_BYTES = function(){ return primer4 || (primer4 = flatSplit(PRIMER + PRIMER4)); };
+  function encode4(json){
+    const raw = new TextEncoder().encode(json), n = raw.length;
+    if (n > MAXTEXT) return null;
+    const sp = flatSplit(json), m = sp.length, sum = check16(raw), W = window.GRWasm;
+    let body = null;
+    if (W && W.ready){ try { body = W.encode(PRIMER4_BYTES(), sp, 1); } catch (e) { body = null; } }
+    if (!body){
+      const md = makeModel(1); md.begin(PRIMER4_BYTES()); md.mark();
+      body = cmEncode(md, sp); md.rewind();
+      const back = cmDecode(md, body, m);
+      for (let k = 0; k < m; k++) if (back[k] !== sp[k]) return null;
+    }
+    return MAGIC4 + toText(Uint8Array.from(varint(m).concat([sum >> 8, sum & 255], Array.from(body))));
+  }
+  function decode4(str){
+    const bytes = fromText(str.slice(MAGIC4.length));
+    let m = 0, mul = 1, i = 0;
+    for (; i < bytes.length; i++){ m += (bytes[i] & 127) * mul; mul *= 128; if (!(bytes[i] & 128)) { i++; break; } }
+    if (m > MAXTEXT || m > 65536 + 400 * (bytes.length - i)) throw new Error('size');
+    const sum = (bytes[i] << 8) | bytes[i + 1], data = bytes.subarray(i + 2), W = window.GRWasm;
+    let sp = null;
+    if (W && W.ready){ try { sp = W.decode(PRIMER4_BYTES(), data, m, 1); } catch (e) { sp = null; } }
+    if (!sp){ const md = makeModel(1); md.begin(PRIMER4_BYTES()); sp = cmDecode(md, data, m); }
+    const raw = flatJoin(sp);
+    if (check16(raw) !== sum) throw new Error('check');
+    return new TextDecoder().decode(raw);
+  }
   /* Writing. Save.write() runs often, and the GR3 model takes a few hundred milliseconds, so a write is stored at once in GR2 (fast) and the same text is
      repacked as GR3 later: after a quiet moment on a menu-like screen (never in a run, at sea, in town or a minigame), or as soon as the page is hidden.
      If anything else was written in between, or the repack does not give the text back, the GR2 copy simply stays.
      A save that was stored before this (GR2, or plain JSON from long ago) is handed over by Save.load with adopt(), and repacked the same way, unchanged:
      every save comes to rest as GR3, and GR2 and plain JSON are still read forever. */
+  const WRITE4 = false;                                                       /* GR4 is read from this release on; it is written once copies that read it are out (turn it on then: GR3 saves repack as GR4 by themselves) */
   const WRITE3 = true;                                                        /* on since the release after GR3 reading shipped, so copies of the game that read GR3 came first */
   const QUIET = ['menu', 'shop', 'help', 'paused', 'dead', 'victory', 'bestiary'];   /* screens where a few hundred milliseconds of packing cannot be felt */
   let pendingJson = null, lastFast = null, timer = 0;
@@ -477,7 +596,7 @@ const GRPack = (function(){
   /* a save read at load time that is not GR3 yet: remember exactly what it holds (before anything sanitizes it), and repack that */
   function adopt(raw, obj){
     try {
-      if (typeof raw !== 'string' || !obj || typeof obj !== 'object' || /^"?GR3:/.test(raw.trim())) return false;
+      if (typeof raw !== 'string' || !obj || typeof obj !== 'object' || /^"?GR[34]:/.test(raw.trim())) return false;
       pendingJson = JSON.stringify(obj); lastFast = raw; schedule(6000);
       return true;
     } catch (e) { return false; }
@@ -489,7 +608,7 @@ const GRPack = (function(){
       if (!force && typeof G !== 'undefined' && G.state && QUIET.indexOf(G.state) < 0){ schedule(8000); return false; }
       const ls = window.localStorage;
       if (ls.getItem(SAVE_KEY) !== lastFast) { lastFast = null; return false; }           /* something else wrote since: leave it alone */
-      const code = encode3(pendingJson);
+      const code = (WRITE4 && encode4(pendingJson)) || encode3(pendingJson);
       if (!code || ls.getItem(SAVE_KEY) !== lastFast) return false;
       ls.setItem(SAVE_KEY, JSON.stringify(code)); lastFast = null;
       return true;
@@ -502,6 +621,7 @@ const GRPack = (function(){
   function encodeFast(obj){ pendingJson = JSON.stringify(obj); return encode2(pendingJson); }
   function encode(obj){
     const json = JSON.stringify(obj);
+    try { const c4 = WRITE4 && encode4(json); if (c4) return c4; } catch (e) { }
     try { const c3 = encode3(json); if (c3) return c3; } catch (e) { }
     return encode2(json);
   }
@@ -519,6 +639,7 @@ const GRPack = (function(){
       let s = str.trim();
       if (s.charAt(0) === '"'){ const v = JSON.parse(s); return typeof v === 'string' ? decode(v) : (v && typeof v === 'object' ? v : null); }
       if (s.charAt(0) === '{' || s.charAt(0) === '[') return JSON.parse(s);
+      if (s.indexOf(MAGIC4) === 0) return JSON.parse(decode4(s));
       if (s.indexOf(MAGIC3) === 0) return JSON.parse(decode3(s));
       if (s.indexOf(MAGIC) !== 0) return null;
       const buf = unb64(s.slice(MAGIC.length));
@@ -529,12 +650,13 @@ const GRPack = (function(){
       return JSON.parse(new TextDecoder().decode(raw));
     } catch (e) { return null; }
   }
-  return { encode: encode, encodeFast: encodeFast, wrote: wrote, adopt: adopt, flush: function(){ return upgrade(true); }, pending: function(){ return !!lastFast; }, auto: WRITE3, decode: decode, MAGIC: MAGIC, MAGIC3: MAGIC3 };
+  return { encode: encode, encodeFast: encodeFast, wrote: wrote, adopt: adopt, flush: function(){ return upgrade(true); }, pending: function(){ return !!lastFast; }, auto: WRITE3, decode: decode, MAGIC: MAGIC, MAGIC3: MAGIC3, MAGIC4: MAGIC4, encode4: function(obj){ return encode4(JSON.stringify(obj)); } };
 })();
 
 window.GRSave = {
   key: 'giraffe_rampage_save_v1',
   encode: GRPack.encode,
+  encode4: GRPack.encode4,                                                      /* object -> "GR4:..." string (read from this release on; written when WRITE4 is on) */
   decode: GRPack.decode,
   flush: GRPack.flush,                                                          /* repack the last write as GR3 right now (it happens by itself a few seconds after a write) */
   read: function(){ try { return GRPack.decode(window.localStorage.getItem(this.key)); } catch (e) { return null; } },

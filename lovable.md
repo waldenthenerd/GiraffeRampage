@@ -385,6 +385,14 @@ two mixers, two refiners, then a 32-bit binary arithmetic coder. The model first
 integers only, so every browser produces identical predictions. **The model and the primer must never change**: a new one would be a new magic (`GR4:`), and
 `tools/scenarios/save-gr3.js` holds a golden code that fails if either moves. The reference decoder is `cmDecode` in the same file.
 
+**GR4** (`"GR4:"` + base 91 text, header: byte count after the number split as a 7-bit varint, 16-bit check of the original text, then the body) is that new magic: the same model and
+coder with three changes. (1) The primer is `PRIMER` followed by `PRIMER4`, a frozen copy of a brand-new save, so every field name and default is known: a fresh save packs to about 30
+characters and a real one to about 55% of its GR3 size. (2) The primer trains the whole model (mixers and refiners included) and the mixer learns faster (rate 96 on the primer, 192 on the save).
+(3) Whole numbers of 16 bits or more (as JSON.stringify writes them, up to 15 digits) are split: the top part stays decimal text, then a marker byte 1 to 4, then that many low bytes coded as fair
+coin flips, not learned and not kept in the history. **PRIMER4 and these constants must never change**; `save-gr3.js` section 8 holds a golden code. GR4 is read from the release that adds it;
+`WRITE4` in `js/core/01b-savepack.js` is `false` until copies that read GR4 are out (then GR3 saves repack as GR4 by themselves). An optional WebAssembly copy of the model
+(`js/core/01c-savepack-wasm.js`, built from `tools/wasm/savepack.c`) gives the same bits several times faster; the JavaScript model is always there.
+
 Cost: a few hundred milliseconds to pack or to read a large save (mostly reading the primer), about 20 MB of memory while it runs, none afterward. Saves over 1 MB use GR2.
 **Roll-out:** `WRITE3` in that file is `false` in the first release: the game reads GR3 but never repacks by itself (only `GRSave.flush()` does), so every copy in the wild can read GR3 before any writes it. A later release sets it to `true`. Until then, an older copy of the game cannot read `GR3:` and would treat it as an
 unreadable save, which it keeps aside under `giraffe_rampage_save_v1_unreadable` but does not load.
