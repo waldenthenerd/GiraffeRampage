@@ -156,7 +156,8 @@
     let leafHtml = '', baseL = left(s), baseR = right(s);
     if (dir === 'fwd'){ leafHtml = '<div class="bk-leaf fwd"><div class="face front">' + right(s - 1) + '</div><div class="face back">' + left(s) + '</div></div>'; baseL = left(s - 1); }
     else if (dir === 'back'){ leafHtml = '<div class="bk-leaf back"><div class="face front">' + right(s) + '</div><div class="face back">' + left(s + 1) + '</div></div>'; baseR = right(s + 1); }
-    const label = s === 0 ? 'the cover' : last ? 'page 5, the end' : 'pages ' + (s * 2 - 1) + ' and ' + (s * 2);
+    const lp = s * 2 - 2, rp = s * 2 - 1, np = B.pages.length;                                 /* the page numbers on the left and the right of this spread */
+    const label = s === 0 ? 'the cover' : lp > np ? 'the end' : lp < 1 ? 'page 1' : rp > np ? 'page ' + lp + ' and the end' : 'pages ' + lp + ' and ' + rp;
     townPanelT('uni', '<div class="uq" style="--c:' + F.col + '"><div class="uq-head"><b>' + esc(B.title) + '</b><small>' + esc(B.author) + ' · ' + label + '</small></div>' +
       '<div class="bk' + (s === 0 && dir !== 'back' ? ' closed' : '') + (dir === 'fwd' && s === 1 ? ' opening' : '') + (dir === 'back' && s === 0 ? ' closing' : '') + '" style="--b:' + B.col + '"><div class="bk-shell"><div class="bk-l">' + baseL + '</div><div class="bk-r">' + baseR + '</div>' + leafHtml + '</div></div>' +
       '<div class="uq-nav"><button class="tbtn"' + (s ? '' : ' disabled') + ' data-a="town-uq-prev">' + (s === 1 ? 'Close the book' : 'Turn back') + '</button>' +
@@ -261,7 +262,7 @@
     S.answered = true; S.last = { ok: ok, pick: pick }; S.log[S.i] = ok ? 1 : 0; if (ok) S.score++;
     u.seen[p.q.id] = (u.seen[p.q.id] | 0) + 1;
     u.n.correct = (u.n.correct | 0) + (ok ? 1 : 0); u.n.wrong = (u.n.wrong | 0) + (ok ? 0 : 1);
-    try { ok ? SFX.pickup && SFX.pickup() : SFX.deny(); } catch (e) {}
+    try { S.kind === 'exam' ? SFX.click() : ok ? SFX.pickupS() : SFX.deny(); } catch (e) {}   /* an exam shows nothing until the end, so it only clicks */
     if (S.kind === 'exam'){ S.wrong = S.wrong || []; if (!ok) S.wrong.push(p); nextQ(); return; }
     showQ();
   }
@@ -289,7 +290,8 @@
       out.first = !(bag[id] | 0);
       const r = uniAddXp(S.fid, xpFor());
       out.xp = r.xp; out.up = r.up; out.ms = r.milestone;
-      if (frac >= 0.5){ bag[id] = (bag[id] | 0) + 1; if (!u.facts[id]){ u.facts[id] = 1; out.fact = true; } }
+      bag[id] = (bag[id] | 0) + 1;                                                     /* heard or read, passed or not: the 1.5x first-time pay comes once */
+      if (frac >= 0.5 && !u.facts[id]){ u.facts[id] = 1; out.fact = true; }
       if (kind === 'lec'){ bumpN('uniLec'); u.n.lectures = (u.n.lectures | 0) + 1; } else { bumpN('uniBook'); u.n.books = (u.n.books | 0) + 1; }
     } else if (kind === 'hw'){
       const r = uniAddXp(S.fid, xpFor()); out.xp = r.xp; out.up = r.up; out.ms = r.milestone;
@@ -312,6 +314,7 @@
   }
   function showResult(){
     const o = S.out, F = UNI_BY_ID[S.fid], k = uniFac(S.fid), kind = S.kind, n = S.qs.length;
+    const d = uniData().deg[S.fid] | 0, examOpen = d < 3 && k.l >= 5 * (d + 1);              /* the exam she would sit next: the same one after a fail, the next after a pass */
     const title = kind === 'exam' ? (o.pass ? 'YOU PASSED' : 'NOT THIS TIME') : kind === 'hw' ? 'HOMEWORK DONE' : kind === 'lec' ? 'LECTURE DONE' : 'BOOK FINISHED';
     let h = '<div class="uq uq-res" style="--c:' + F.col + '"><div class="tp-title">' + title + '</div><div class="uq-score"><b>' + S.score + '</b> / ' + n + '</div>';
     h += '<ul class="uq-gain"><li>+' + o.xp + ' ' + F.name + ' xp' + (o.first ? ' (first time bonus)' : '') + '</li>';
@@ -320,11 +323,12 @@
     if (o.fact) h += '<li>A new fact is in your notebook.</li>';
     if (o.pass) h += '<li class="up">' + UNI_DEG[o.newDeg] + ' degree in ' + F.name + '!  +' + o.gems + ' gems' + (o.newDeg === 3 ? '  and the faculty badge' : '') + '</li>';
     if (kind === 'exam' && !o.pass) h += '<li>You need ' + EX_PASS + ' right. Study some more and come back.</li>';
+    if (kind === 'exam' && o.pass && d < 3 && !examOpen) h += '<li>The ' + UNI_DEG[d + 1] + ' exam opens at level ' + 5 * (d + 1) + '.</li>';
     h += '</ul>';
     if (kind === 'exam' && S.wrong && S.wrong.length){
       h += '<div class="uq-review"><h4>What to look at again</h4>' + S.wrong.map(function(p){ return '<p><b>' + esc(p.text) + '</b><br>' + esc(p.q.e || '') + '</p>'; }).join('') + '</div>';
     }
-    const again = (kind === 'hw' || kind === 'exam') && uniEnergy() >= UNI_ACT[kind].cost && !(kind === 'exam' && (o.pass && S.step >= 3));
+    const again = uniEnergy() >= UNI_ACT[kind].cost && (kind !== 'exam' || examOpen);
     h += uniEnergyBar() + '<div class="uq-nav"><button class="tbtn"' + (again ? '' : ' disabled') + ' data-a="town-uq-again">' + (kind === 'exam' ? 'Another go' : kind === 'hw' ? 'More homework' : 'Choose another') + '</button><button class="tbtn go" data-a="town-uq-done">Done</button></div></div>';
     townPanelT('uni', h, { w: 760 });
     try { if (!o.pass && kind === 'exam') SFX.deny(); } catch (e) {}
@@ -338,6 +342,7 @@
     if ((m = /^town-uq-book-(\w+)$/.exec(a))){ startBook(m[1]); return true; }
     if ((m = /^town-uq-hw-(\w+)$/.exec(a))){ startHw(m[1]); return true; }
     if ((m = /^town-uq-exam-(\w+)$/.exec(a))){ startExam(m[1]); return true; }
+    if (a === 'town-uq-done'){ townClosePanel(); S = null; return true; }
     if (!S) return true;
     const p = S.qs[S.i];
     if (a === 'town-uq-prev'){ if (S.slide > 0){ S.slide--; S.dir = 'back'; (S.lec ? showSlide : showPage)(); } return true; }
@@ -347,7 +352,6 @@
       return true;
     }
     if (a === 'town-uq-q-next'){ if (S.answered) nextQ(); return true; }
-    if (a === 'town-uq-done'){ townClosePanel(); S = null; return true; }
     if (a === 'town-uq-again'){
       const kind = S.kind, fid = S.fid; S = null;
       if (kind === 'exam') startExam(fid); else if (kind === 'hw') startHw(fid); else if (kind === 'lec') pickLecture(); else pickBook('');
