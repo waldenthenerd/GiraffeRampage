@@ -330,7 +330,9 @@ MARS_FILMS.domeflight = {
     marsFilmCaps(ctx, DOME_FLIGHT_CAPS, t, '#9FE8FF');
     const f = marsFilmFade([DOME_FLIGHT_T.B, DOME_FLIGHT_T.C, DOME_FLIGHT_T.D], DOME_FLIGHT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [4.4, () => SFX.whoosh()], [8.0, () => SFX.click()], [14.6, () => SFX.click()], [18.4, () => SFX.zap()], [22.4, () => SFX.whoosh()], [26.4, () => SFX.click()]]
+  cues: filmCues([[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [4.4, () => SFX.whoosh()], [8.0, () => SFX.click()], [14.6, () => SFX.click()], [18.4, () => SFX.zap()], [22.4, () => SFX.whoosh()], [26.4, () => SFX.click()]],
+    filmRotor(3.4, 5.2, 0.5, 0.21, 0.2, 0.7).concat(filmRotor(5.2, 22.6, 0.21, 0.21, 0.7, 0.6), filmRotor(22.6, 25.4, 0.22, 0.5, 0.6, 0.15),   /* the town helicopter spinning up, flying out and setting down */
+    [[26.3, () => filmSnd('clunk', 0.8)], [26.8, () => filmSnd('slide', 0.6)]]))                                                                       /* the hatch */
 };
 
 /* ---- film 2 (28 s): the domes light up, the helicopter takes off, and the long flight to New York ---- */
@@ -425,5 +427,8 @@ MARS_FILMS.domeout = {
     marsFilmCaps(ctx, DOME_OUT_CAPS, t, '#9FE8FF');
     const f = marsFilmFade([DOME_OUT_T.B, DOME_OUT_T.C, DOME_OUT_T.D], DOME_OUT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.boom()], [1.2, () => SFX.zap()], [2.4, () => SFX.boom()], [4.4, () => SFX.whoosh()], [7.6, () => SFX.whoosh()], [9.0, () => SFX.boom()], [14.6, () => SFX.click()], [21.6, () => SFX.level()], [25.0, () => SFX.whoosh()]]
+  cues: filmCues([[0.4, () => SFX.boom()], [1.2, () => SFX.zap()], [2.4, () => SFX.boom()], [4.4, () => SFX.whoosh()], [7.6, () => SFX.whoosh()], [9.0, () => SFX.boom()], [14.6, () => SFX.click()], [25.0, () => SFX.whoosh()]], [
+    [0.6, () => filmSnd('glass', 0.9)], [1.0, () => filmSnd('siren', 0.8)], [1.9, () => filmSnd('siren', 0.7)], [2.8, () => filmSnd('siren', 0.6)],          /* the crystal cracks, the alarms */
+    [4.6, () => filmSnd('step', 0.7)], [5.0, () => filmSnd('step', 0.7)], [5.4, () => filmSnd('step', 0.7)], [5.8, () => filmSnd('step', 0.7)],              /* running for it */
+    [21.8, () => filmSnd('horn', 0.5)], [25.4, () => filmSnd('lap', 0.5)], [26.6, () => filmSnd('lap', 0.4)]].concat(filmRotor(6.0, 27.6, 0.3, 0.21, 0.7, 0.4)))   /* New York's harbor; the rotor all the way */
 };

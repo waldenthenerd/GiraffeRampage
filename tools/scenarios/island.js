@@ -234,6 +234,14 @@
     filmSnd = realSnd; G.cut = keepCut; var hk = function(f, ks){ return ks.every(function(x){ return heardK[f] && heardK[f][x] > 0; }); };
     out.filmSoundsBad = sndBad; out.filmSoundKinds = Object.keys(heardK).map(function(f){ return f + ':' + Object.keys(heardK[f]).join('/'); }).join(' ');
     out.filmSounds = !sndBad && hk('islesail', ['lap', 'wade', 'splash']) && hk('isleout', ['pour', 'glass', 'splash', 'thud']) && hk('skyin', ['thud', 'slide', 'whir']) && hk('skyout', ['bang', 'crash', 'splash', 'horn', 'thud']) && heardK.skyout.thud > 40;
+    /* the films from Mars to the Fort use them too (an engine, the vial, alarms, wind, steps, a lift, fires, the rotor), and none plays the level jingle */
+    var lateBad = '', realLv = SFX.level; heardK = {}; G.cut = null;
+    filmSnd = function(k, v){ heardK[cueOf] = heardK[cueOf] || {}; heardK[cueOf][k] = (heardK[cueOf][k] | 0) + 1; return realSnd(k, v); }; SFX.level = function(){ lateBad += cueOf + ':level '; };
+    ['mars', 'marshome', 'domeflight', 'domeout', 'towerflight', 'towerout', 'siegeflight', 'siegeout', 'fortflight', 'fortout'].forEach(function(k){ var F = MARS_FILMS[k]; cueOf = k; if (!F) { lateBad += k + ':none '; return; }
+      F.cues.forEach(function(c, i){ if (!(c[0] >= 0 && c[0] < F.end) || (i && c[0] < F.cues[i - 1][0])) lateBad += k + '@' + c[0] + ' '; try { c[1](); } catch (e){ lateBad += k + ':' + e.message + ' '; } });
+      if (!heardK[k]) lateBad += k + ':silent '; });
+    filmSnd = realSnd; SFX.level = realLv; G.cut = keepCut; out.lateFilmSoundsBad = lateBad;
+    out.lateFilmSounds = !lateBad && hk('domeflight', ['thud', 'clunk']) && hk('towerout', ['hum', 'siren', 'wind', 'thud']) && hk('marshome', ['rumble', 'hum']) && hk('fortout', ['crackle']);
     out.noEndCard = !/the end|thanks for playing|credits/i.test(IL_SAIL_CAPS.concat(IL_OUT_CAPS).map(function(c){ return c[1] + ' ' + c[2]; }).join(' ') + ' ' + Object.keys(ISLE_GLIMPSE).map(function(k){ return ISLE_GLIMPSE[k]; }).join(' ') + ' ' + Object.keys(ISLE_BRIEF).map(function(k){ return ISLE_BRIEF[k]; }).join(' '));
 
     /* the minigame: three stars give Tide Pool; an eel bites; a shell counts */
@@ -282,7 +290,7 @@
     }
   } catch (e) { out.err = String(e && e.stack || e); }
   var need = ['table', 'bossWaves', 'harder', 'cast', 'bestiary', 'uniqueLooks', 'traits', 'art', 'saveDefault', 'saveSane', 'ward', 'wardOpen', 'waves', 'pool', 'menuLocked', 'menuOpen', 'menuFilm', 'starts', 'spawns', 'hud',
-    'props', 'inside', 'noClash', 'reachAll', 'ventsOpen', 'startOpen', 'wetMap', 'wetMatches', 'dryStart', 'dryTick', 'wade', 'dryLost', 'dryLostOnce', 'dryHad', 'dryContinue', 'dryFresh', 'filmSounds', 'swimMul', 'aiOk', 'crabPlate', 'jellySplit', 'jellyOnce', 'bossOk', 'glimpse', 'glimpseGoes', 'clean', 'notClean',
+    'props', 'inside', 'noClash', 'reachAll', 'ventsOpen', 'startOpen', 'wetMap', 'wetMatches', 'dryStart', 'dryTick', 'wade', 'dryLost', 'dryLostOnce', 'dryHad', 'dryContinue', 'dryFresh', 'filmSounds', 'lateFilmSounds', 'swimMul', 'aiOk', 'crabPlate', 'jellySplit', 'jellyOnce', 'bossOk', 'glimpse', 'glimpseGoes', 'clean', 'notClean',
     'tune', 'spotsOk', 'sight', 'sightDuck', 'sightGone', 'noSightBoss', 'doorShut', 'doorOpen', 'camTrack', 'brief', 'briefOn', 'briefGone', 'noteTake', 'noteBest', 'noteAch',
     'enterOk', 'zeroInRoom', 'tell', 'coconut', 'palmBump', 'buoy', 'buoyBack', 'boat', 'wakeOn', 'prints', 'music', 'menuDraw', 'chase',
     'films', 'noEndCard', 'mini', 'miniBite', 'miniShell', 'miniSplash', 'miniEelCap', 'miniWard', 'photo', 'photoOld', 'backdrop', 'finish', 'finishWet', 'victory', 'guideLocked', 'guideOpen', 'ach', 'coLocked', 'coOpen', 'together', 'minimap',

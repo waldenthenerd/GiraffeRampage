@@ -79,7 +79,10 @@ MARS_FILMS.fortflight = {
     marsFilmCaps(ctx, FT_CLIMB_CAPS, t, '#FFE49A');
     const f = marsFilmFade([FT_CLIMB_T.B, FT_CLIMB_T.C], FT_CLIMB_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [2.4, () => SFX.whoosh()], [8.6, () => SFX.click()], [12.4, () => SFX.whoosh()], [16.4, () => SFX.click()], [22.2, () => SFX.whoosh()], [24.0, () => SFX.boom && SFX.boom()]]
+  cues: filmCues([[0.4, () => SFX.click()], [2.4, () => SFX.whoosh()], [8.6, () => SFX.click()], [12.4, () => SFX.whoosh()], [16.4, () => SFX.click()], [22.2, () => SFX.whoosh()], [24.0, () => SFX.boom && SFX.boom()]], [
+    [1.0, () => filmSnd('wind', 0.5)], [9.0, () => filmSnd('whir', 0.3)], [10.6, () => filmSnd('whir', 0.25)],                                              /* the ridge; the searchlight turning */
+    [12.8, () => filmSnd('step', 0.6)], [13.5, () => filmSnd('step', 0.6)], [14.2, () => filmSnd('step', 0.6)], [14.9, () => filmSnd('step', 0.6)], [15.6, () => filmSnd('step', 0.6)],   /* up the wall */
+    [17.8, () => filmSnd('wind', 0.6)], [22.4, () => filmSnd('wind', 0.8)]])                                                                             /* over, and the jump */
 };
 
 /* ---- film 2 (22 s): the morning after ---- */
@@ -121,5 +124,7 @@ MARS_FILMS.fortout = {
     marsFilmCaps(ctx, FT_OUT_CAPS, t, '#FFD890');
     const f = marsFilmFade([FT_OUT_T.B, FT_OUT_T.C], FT_OUT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [4.6, () => SFX.whoosh()], [8.8, () => SFX.click()], [12.0, () => SFX.pickupS()], [15.6, () => SFX.whoosh()], [19.4, () => SFX.click()]]
+  cues: filmCues([[0.4, () => SFX.click()], [4.6, () => SFX.whoosh()], [8.8, () => SFX.click()], [12.0, () => SFX.pickupS()], [15.6, () => SFX.whoosh()], [19.4, () => SFX.click()]], [
+    [1.0, () => filmSnd('siren', 0.3)], [4.8, () => filmSnd('crackle', 0.7)], [5.6, () => filmSnd('crackle', 0.5)], [6.4, () => filmSnd('crackle', 0.4)],    /* the last siren; the fires */
+    [9.0, () => filmSnd('clunk', 0.6)], [9.4, () => filmSnd('slide', 0.5)], [10.0, () => filmSnd('hum', 0.4)], [15.8, () => filmSnd('wind', 0.5)], [17.4, () => filmSnd('wind', 0.4)], [19.4, () => filmSnd('wind', 0.3)]])   /* the bunker and its screen; the wall */
 };

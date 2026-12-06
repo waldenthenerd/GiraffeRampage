@@ -103,7 +103,9 @@ MARS_FILMS.siegeflight = {
     marsFilmCaps(ctx, SG_FLIGHT_CAPS, t, '#FFB070');
     const f = marsFilmFade([SG_FLIGHT_T.B, SG_FLIGHT_T.C], SG_FLIGHT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [8.4, () => SFX.whoosh()], [12.4, () => SFX.click()], [16.4, () => SFX.click()], [18.2, () => SFX.whoosh()], [20.4, () => SFX.level()]]
+  cues: filmCues([[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [8.4, () => SFX.whoosh()], [12.4, () => SFX.click()], [16.4, () => SFX.click()], [18.2, () => SFX.whoosh()]],
+    filmRotor(0.2, 16.4, 0.22, 0.22, 0.6, 0.5).concat(filmRotor(16.4, 21.4, 0.22, 0.3, 0.5, 0.15), [[12.6, () => filmSnd('clunk', 0.4)], [13.2, () => filmSnd('clunk', 0.35)], [13.8, () => filmSnd('clunk', 0.3)],   /* the helicopter; the machines marching */
+    [19.6, () => filmSnd('clunk', 0.8)], [20.4, () => filmSnd('siren', 0.6)], [21.3, () => filmSnd('siren', 0.5)]]))                                        /* she drops in, and the town's siren */
 };
 
 /* ---- film 2 (22 s): the morning after ---- */
@@ -153,5 +155,7 @@ MARS_FILMS.siegeout = {
     marsFilmCaps(ctx, SG_OUT_CAPS, t, '#FFD890');
     const f = marsFilmFade([SG_OUT_T.B, SG_OUT_T.C], SG_OUT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [4.6, () => SFX.whoosh()], [8.8, () => SFX.click()], [10.4, () => SFX.pickupS()], [15.6, () => SFX.whoosh()], [19.4, () => SFX.click()]]
+  cues: filmCues([[0.4, () => SFX.click()], [4.6, () => SFX.whoosh()], [8.8, () => SFX.click()], [10.4, () => SFX.pickupS()], [15.6, () => SFX.whoosh()], [19.4, () => SFX.click()]], [
+    [1.0, () => filmSnd('wind', 0.4)], [4.8, () => filmSnd('crackle', 0.6)], [5.8, () => filmSnd('crackle', 0.4)], [9.0, () => filmSnd('clunk', 0.6)], [9.4, () => filmSnd('slide', 0.4)],   /* morning; the Warden smoking; the hatch */
+    [15.8, () => filmSnd('whir', 0.8)], [17.0, () => filmSnd('whir', 0.5)], [18.4, () => filmSnd('whir', 0.3)], [20.0, () => filmSnd('wind', 0.3)]])     /* the drone going away */
 };

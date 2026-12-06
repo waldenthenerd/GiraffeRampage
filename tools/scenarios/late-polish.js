@@ -51,20 +51,40 @@
     /* Sandbag Run */
     Save.data.mini.last = 0; out.sandStart = startMini(SIEGE_CHAPTER, null, 'menu') && G.state === 'mini'; var sm = G.mini; sm.phase = 'play'; steps(40); var sg = miniGeom();
     var open0 = sm.crack.filter(function(v){ return v > 0; }).length; out.sandCracks = open0 >= 1 && sm.crack.length === 5;
-    sm.p.x = sg.W / 2; sm.p.y = sg.H * 0.9; steps(1); out.sandBag = sm.carry === true;
-    var slot = sm.crack.findIndex(function(v){ return v > 0; }); sm.p.x = sg.W * (0.12 + slot * 0.19); sm.p.y = sg.H * 0.3; steps(1); out.sandPlug = sm.score === 1 && sm.carry === false && sm.crack[slot] === 0;
+    sm.p.x = sg.W / 2; sm.p.y = sg.H * 0.9; steps(1); out.sandBag = sm.carry === SANDBAG_CARRY && SANDBAG_CARRY === 3;
+    var slot = sm.crack.findIndex(function(v){ return v > 0; }); sm.p.x = sandbagSlotX(sg, slot); sm.p.y = sg.H * 0.3; steps(1); out.sandPlug = sm.score === 1 && sm.carry === SANDBAG_CARRY - 1 && sm.crack[slot] === 0;
     sm.crack[slot] = 7.99; steps(3); out.sandBurst = sm.lives === 2;
+    var realSteer = miniSteer; miniSteer = function(){ return { x: -1, y: 0 }; }; steps(8); miniSteer = realSteer; out.sandFace = Math.cos(sm.p.ang) < -0.9;    /* she turns the way she walks */
     sm.score = 24; sm.over = true; steps(2); out.sandStars = (Save.data.mini.stars[SIEGE_CHAPTER] | 0) === 3 && wardUnlocked(54);
     G.state = 'menu'; G.mini = null;
+    /* it can be won: a player who fills up at the pile and plugs the oldest crack first passes the goal, and one who walks back for a bag after every crack does not */
+    var sandBot = function(oneBag){
+      Save.data.mini.last = 0; startMini(SIEGE_CHAPTER, null, 'menu'); var bm = G.mini, bg = miniGeom(), real = miniSteer; bm.phase = 'play';
+      miniSteer = function(m, px, py){
+        var open = []; m.crack.forEach(function(v, i){ if (v > 0) open.push(i); }); open.sort(function(a, b){ return m.crack[b] - m.crack[a]; });
+        var go = (oneBag ? m.carry === SANDBAG_CARRY : m.carry > 0) && open.length ? { x: sandbagSlotX(bg, open[0]), y: bg.H * 0.3 } : m.carry < SANDBAG_CARRY ? { x: bg.W / 2, y: bg.H * 0.9 } : { x: bg.W / 2, y: bg.H * 0.32 };
+        var dx = go.x - px, dy = go.y - py, d = Math.hypot(dx, dy); return d > 12 ? { x: dx / d, y: dy / d } : { x: 0, y: 0 };
+      };
+      for (var k = 0; k < 2400 && bm.phase === 'play'; k++) steps(1);
+      miniSteer = real; var sc = bm.score; G.state = 'menu'; G.mini = null; return sc;
+    };
+    out.sandBotGood = sandBot(false); out.sandBotOneBag = sandBot(true); out.sandWinnable = out.sandBotGood >= 14 && out.sandBotOneBag < 14;
     /* Searchlight Sneak */
     Save.data.mini.last = 0; out.sneakStart = startMini(COUNTER_CHAPTER, null, 'menu') && G.state === 'mini'; var nm = G.mini; nm.phase = 'play'; steps(5); var ng = miniGeom();
     var T = SNEAK_SPOTS[nm.term]; nm.p.x = ng.W * T[0]; nm.p.y = ng.H * T[1]; nm.beam[0].a = 5; nm.beam[1].a = 5; steps(40); out.sneakHack = nm.score === 1;
     nm.inv = 0; nm.beam[0].a = Math.atan2(nm.p.y - ng.H * 0.14, nm.p.x - ng.W * 0.08); nm.beam[0].d = 0; var lv2 = nm.lives; steps(1); out.sneakSpotted = nm.lives === lv2 - 1;
+    /* both lights swing far enough toward the middle that the centre terminal is lit at some point, however wide the screen */
+    var lo = 9, hi = -9; nm.inv = 99; nm.lives = 3; nm.beam[0].d = -1; for (var q = 0; q < 900; q++){ steps(1); lo = Math.min(lo, nm.beam[0].a); hi = Math.max(hi, nm.beam[1].a); } nm.inv = 0;
+    var cx = ng.W * 0.5, cy = ng.H * 0.45; out.sneakReach = lo - 0.17 < Math.atan2(cy - ng.H * 0.14, cx - ng.W * 0.08) && hi + 0.17 > Math.atan2(cy - ng.H * 0.14, cx - ng.W * 0.92);
+    realSteer = miniSteer; miniSteer = function(){ return { x: 1, y: 0 }; }; nm.inv = 99; steps(8); miniSteer = realSteer; nm.inv = 0; out.sneakFace = Math.cos(nm.p.ang) > 0.9;
     nm.score = 16; nm.over = true; steps(2); out.sneakStars = (Save.data.mini.stars[COUNTER_CHAPTER] | 0) === 3 && wardUnlocked(55) && WARD[55].name === 'Hazard Yellow';
     G.state = 'menu'; G.mini = null;
     out.starTotals = MINI_STAR_CHAPTERS.length === 19 && miniStarTotal() >= 9;
     var lab = (function(){ Save.reset(); Save.data.chapter14Complete = true; showWardrobe(); var t = (document.querySelector('[data-a="ward-skin-53"]') || {}).title || ''; var t2 = (document.querySelector('[data-a="ward-skin-51"]') || {}).title || ''; hideOverlay(); G.state = 'menu'; return t + '|' + t2; })();
     out.labels = /Get three stars in Slide Dome/.test(lab) && /Finish Chapter 16/.test(lab);
+    /* the time of day: none under the sea or on the Moon, like the Studio */
+    var todOf = function(nm){ PHOTO.bg = PHOTO_BG.indexOf(nm); return /id="photoTod"/.test(photoLookBody()); };
+    out.photoSky = todOf('Golden savanna') && todOf('Mars') && !todOf('Studio') && !todOf('The Moon') && !todOf('The Deep') && /under the sea/.test(photoLookBody()); PHOTO.bg = 0;
 
     /* the pictures */
     var V = QA.params.view || '';
@@ -73,7 +93,7 @@
     else if (V === 'dome' || V === 'sandbag' || V === 'sneak' || V === 'tide'){ Save.reset(); Save.data.mini = { own: {}, best: {}, stars: {}, last: 0, plays: 0, hat: '', boot: '' }; startMini(V === 'dome' ? DOME_CHAPTER : V === 'sandbag' ? SIEGE_CHAPTER : V === 'tide' ? ISLE_CHAPTER : COUNTER_CHAPTER, null, 'menu'); G.mini.phase = 'play'; steps(+(QA.params.n || 70)); }
   } catch (e) { out.err = String(e && e.stack || e); }
   var need = ['patLocked', 'patOpen', 'patChoice', 'patLockedChoice', 'patSane', 'patDraw', 'patAll', 'patCount', 'btn', 'pageSwatches', 'pick', 'pickLocked', 'outfit', 'outfitLocked', 'codeLate', 'codeOld', 'code14', 'codeItems',
-    'bgCount', 'bgDraw', 'miniDefs', 'miniLocked', 'miniOpen', 'endsRun', 'offer', 'domeStart', 'domeSet', 'domeShard', 'domeHit', 'domeStars', 'sandStart', 'sandCracks', 'sandBag', 'sandPlug', 'sandBurst', 'sandStars', 'sneakStart', 'sneakHack', 'sneakSpotted', 'sneakStars', 'starTotals', 'labels'];
+    'bgCount', 'bgDraw', 'miniDefs', 'miniLocked', 'miniOpen', 'endsRun', 'offer', 'domeStart', 'domeSet', 'domeShard', 'domeHit', 'domeStars', 'sandStart', 'sandCracks', 'sandBag', 'sandPlug', 'sandBurst', 'sandFace', 'sandStars', 'sandWinnable', 'sneakStart', 'sneakHack', 'sneakSpotted', 'sneakReach', 'sneakFace', 'sneakStars', 'photoSky', 'starTotals', 'labels'];
   out.failed = need.filter(function(k){ return out[k] !== true; });
   out.pass = out.errs.length === 0 && !out.err && out.failed.length === 0;
   QA.done(out);

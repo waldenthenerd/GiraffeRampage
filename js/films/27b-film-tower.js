@@ -150,7 +150,9 @@ MARS_FILMS.towerflight = {
     marsFilmCaps(ctx, TW_FLIGHT_CAPS, t, '#E8C84A');
     const f = marsFilmFade([TW_FLIGHT_T.B, TW_FLIGHT_T.C, TW_FLIGHT_T.D], TW_FLIGHT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [8.4, () => SFX.whoosh()], [14.0, () => SFX.click()], [16.4, () => SFX.click()], [20.4, () => SFX.whoosh()], [23.6, () => SFX.click()], [26.8, () => SFX.level()], [28.4, () => SFX.click()]]
+  cues: filmCues([[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [8.4, () => SFX.whoosh()], [14.0, () => SFX.click()], [16.4, () => SFX.click()], [20.4, () => SFX.whoosh()], [23.6, () => SFX.click()], [28.4, () => SFX.click()]],
+    filmRotor(0.2, 8.6, 0.22, 0.22, 0.6, 0.7).concat(filmRotor(8.6, 11.4, 0.22, 0.5, 0.7, 0.15), [[9.0, () => filmSnd('clunk', 0.6)], [17.0, () => filmSnd('slide', 0.5)],   /* set down on the plaza; the front door */
+    [23.8, () => filmSnd('step', 0.6)], [24.3, () => filmSnd('step', 0.6)], [24.8, () => filmSnd('step', 0.6)], [26.8, () => filmSnd('step', 0.6)], [28.8, () => filmSnd('ding', 0.9)], [29.4, () => filmSnd('slide', 0.5)]]))   /* the lobby and the lift */
 };
 
 /* ---- film 2 (32 s): the vial in the corner office, the terrace, the paraglider, the other roof, and the second helicopter ---- */
@@ -259,5 +261,8 @@ MARS_FILMS.towerout = {
     marsFilmCaps(ctx, TW_OUT_CAPS, t, '#E8C84A');
     const f = marsFilmFade([TW_OUT_T.B, TW_OUT_T.C, TW_OUT_T.D], TW_OUT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[0.4, () => SFX.click()], [3.4, () => SFX.zap()], [4.2, () => SFX.level()], [8.8, () => SFX.whoosh()], [12.8, () => SFX.whoosh()], [13.4, () => SFX.boom()], [15.6, () => SFX.whoosh()], [23.4, () => SFX.click()], [26.8, () => SFX.whoosh()], [28.6, () => SFX.whoosh()]]
+  cues: filmCues([[0.4, () => SFX.click()], [3.4, () => SFX.zap()], [8.8, () => SFX.whoosh()], [12.8, () => SFX.whoosh()], [13.4, () => SFX.boom()], [15.6, () => SFX.whoosh()], [23.4, () => SFX.click()], [26.8, () => SFX.whoosh()], [28.6, () => SFX.whoosh()]], [
+    [3.4, () => filmSnd('glass', 0.7)], [4.2, () => filmSnd('hum', 0.9)], [5.6, () => filmSnd('hum', 0.6)], [8.6, () => filmSnd('siren', 0.8)], [9.5, () => filmSnd('siren', 0.7)], [10.4, () => filmSnd('siren', 0.6)],   /* the case, the vial, the alarms */
+    [12.6, () => filmSnd('wind', 0.7)], [14.2, () => filmSnd('wind', 0.6)], [15.8, () => filmSnd('wind', 0.6)], [17.4, () => filmSnd('wind', 0.5)]].concat(   /* the paraglider over the city */
+    filmRotor(19.6, 23.6, 0.4, 0.24, 0.2, 0.6), filmRotor(23.6, 31.4, 0.22, 0.2, 0.7, 0.4)))                                                          /* the helicopter across the river */
 };
