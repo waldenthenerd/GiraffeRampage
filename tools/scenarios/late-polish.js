@@ -53,7 +53,7 @@
     var open0 = sm.crack.filter(function(v){ return v > 0; }).length; out.sandCracks = open0 >= 1 && sm.crack.length === 5;
     sm.p.x = sg.W / 2; sm.p.y = sg.H * 0.9; steps(1); out.sandBag = sm.carry === SANDBAG_CARRY && SANDBAG_CARRY === 3;
     var slot = sm.crack.findIndex(function(v){ return v > 0; }); sm.p.x = sandbagSlotX(sg, slot); sm.p.y = sg.H * 0.3; steps(1); out.sandPlug = sm.score === 1 && sm.carry === SANDBAG_CARRY - 1 && sm.crack[slot] === 0;
-    sm.crack[slot] = 7.99; steps(3); out.sandBurst = sm.lives === 2;
+    sm.p.y = sg.H * 0.8; sm.crack[slot] = 7.99; steps(3); out.sandBurst = sm.lives === 2;
     var realSteer = miniSteer; miniSteer = function(){ return { x: -1, y: 0 }; }; steps(8); miniSteer = realSteer; out.sandFace = Math.cos(sm.p.ang) < -0.9;    /* she turns the way she walks */
     sm.score = 24; sm.over = true; steps(2); out.sandStars = (Save.data.mini.stars[SIEGE_CHAPTER] | 0) === 3 && wardUnlocked(54);
     G.state = 'menu'; G.mini = null;
