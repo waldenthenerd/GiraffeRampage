@@ -66,24 +66,24 @@ MINI[DOME_CHAPTER].draw = function(ctx, m, g){
   drawTopGiraffe(ctx, p.x, p.y, Math.atan2(p.vy, p.vx || 0.001), 0.78 * s, p.ph, { moving: p.moving, alpha: m.inv > 0 && Math.floor(t * 14) % 2 ? 0.5 : 1 });
 };
 
-/* ---------- Sandbag Run: the wall is cracking in five places. Fetch a bag from the pile and plug a crack before it gives way. ---------- */
-const SANDBAG_SLOTS = 5;
+/* ---------- Sandbag Run: the wall is cracking in five places. Fetch bags from the pile and plug each crack before it gives way. ---------- */
+const SANDBAG_SLOTS = 5, SANDBAG_CARRY = 3, SANDBAG_FUSE = 8;               /* she carries up to three bags; a crack holds this many seconds */
+function sandbagSlotX(g, i){ return g.W / 2 + (i - 2) * 0.19 * Math.min(g.W, 1000 * g.s); }     /* the five cracks, no further apart on a wide screen than she can walk */
 registerMini({
   ch: SIEGE_CHAPTER, id: 'sandbag', name: 'Sandbag Run', unit: 'cracks plugged', dur: 50, goal: 14,
   blurb: 'The barricade is cracking, and the cannons are not finished with it.\nFetch sandbags from the pile and plug every crack before the wall gives way.',
-  hint: 'Move with WASD or the arrow keys, or hold the mouse button to walk toward the pointer.\nWalk onto the pile for a bag, then onto a glowing crack to plug it.',
-  touchHint: 'Drag your finger: she walks toward it.\nWalk onto the pile for a bag, then onto a glowing crack to plug it.',
+  hint: 'Move with WASD or the arrow keys, or hold the mouse button to walk toward the pointer.\nWalk onto the pile for three bags, then onto the glowing cracks to plug them.',
+  touchHint: 'Drag your finger: she walks toward it.\nWalk onto the pile for three bags, then onto the glowing cracks to plug them.',
   goalText: 'Goal: plug 14 cracks in 50 seconds',
   init: function(m, g){
-    m.p = { x: g.W / 2, y: g.H * 0.8, ph: 0, moving: false }; m.lives = 3; m.inv = 0; m.carry = false; m.crack = []; m.spawnT = 1;
+    m.p = { x: g.W / 2, y: g.H * 0.8, ph: 0, moving: false, ang: -Math.PI / 2 }; m.lives = 3; m.inv = 0; m.carry = 0; m.crack = []; m.spawnT = 1;     /* m.carry: bags on her back */
     for (let i = 0; i < SANDBAG_SLOTS; i++) m.crack.push(0);                                   /* seconds a crack has been open, 0 for sound */
   },
   update: function(m, dt, g){
-    const s = g.s, p = m.p, st = miniSteer(m, p.x, p.y);
-    p.x = clamp(p.x + st.x * 240 * s * dt, 22 * s, g.W - 22 * s); p.y = clamp(p.y + st.y * 240 * s * dt, g.H * 0.2, g.H * 0.95);
-    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13;
-    const slotX = function(i){ return g.W * (0.12 + i * 0.19); };
-    if (!m.carry && Math.hypot(p.x - g.W / 2, p.y - g.H * 0.9) < 44 * s){ m.carry = true; miniPop(m, p.x, p.y - 34 * s, 'Got a bag', '#E8D8A0'); }
+    const s = g.s, p = m.p, st = miniSteer(m, p.x, p.y), v = 240 * Math.max(s, Math.min(g.H / 760, s * 1.25)) * dt;      /* a little quicker on a tall phone, where the pile is further from the wall */
+    p.x = clamp(p.x + st.x * v, 22 * s, g.W - 22 * s); p.y = clamp(p.y + st.y * v, g.H * 0.2, g.H * 0.95);
+    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13; miniFace(p, st, dt);
+    if (m.carry < SANDBAG_CARRY && Math.hypot(p.x - g.W / 2, p.y - g.H * 0.9) < 44 * s){ m.carry = SANDBAG_CARRY; miniPop(m, p.x, p.y - 34 * s, 'Three bags', '#E8D8A0'); }
     m.spawnT -= dt;
     if (m.spawnT <= 0){
       const open = m.crack.filter(function(v){ return v > 0; }).length, free = []; m.crack.forEach(function(v, i){ if (!v) free.push(i); });
@@ -93,8 +93,8 @@ registerMini({
     for (let i = 0; i < SANDBAG_SLOTS; i++){
       if (!m.crack[i]) continue;
       m.crack[i] += dt;
-      if (m.carry && Math.abs(p.x - slotX(i)) < 44 * s && p.y < g.H * 0.36){ m.crack[i] = 0; m.carry = false; m.score++; SFX.level && SFX.level(); miniPop(m, slotX(i), g.H * 0.22, 'Plugged!', '#BFFF9A'); continue; }
-      if (m.crack[i] > 8){ m.crack[i] = 0; m.lives--; SFX.hurt(); addShake(8); screenFlash('#CF4433', 0.25, 0.25); miniPop(m, slotX(i), g.H * 0.24, 'The wall gave!', '#FF8A7A'); if (m.lives <= 0) m.over = true; }
+      if (m.carry > 0 && Math.abs(p.x - sandbagSlotX(g, i)) < 44 * s && p.y < g.H * 0.36){ m.crack[i] = 0; m.carry--; m.score++; SFX.level && SFX.level(); miniPop(m, sandbagSlotX(g, i), g.H * 0.22, 'Plugged!', '#BFFF9A'); continue; }
+      if (m.crack[i] > SANDBAG_FUSE){ m.crack[i] = 0; m.lives--; SFX.hurt(); addShake(8); screenFlash('#CF4433', 0.25, 0.25); miniPop(m, sandbagSlotX(g, i), g.H * 0.24, 'The wall gave!', '#FF8A7A'); if (m.lives <= 0) m.over = true; }
     }
   }
 });
@@ -108,20 +108,27 @@ MINI[SIEGE_CHAPTER].draw = function(ctx, m, g){
   ctx.fillStyle = '#4A4440'; ctx.fillRect(0, 0, W, H * 0.26); ctx.fillStyle = '#5E5650'; for (let r = 0; r < 4; r++) for (let x = (r % 2) * 30 * s - 30 * s; x < W; x += 60 * s) ctx.fillRect(x + 2 * s, r * H * 0.0625 + 2 * s, 56 * s, H * 0.0625 - 4 * s);
   ctx.fillStyle = '#2E2A28'; ctx.fillRect(0, H * 0.26, W, 6 * s);
   for (let i = 0; i < SANDBAG_SLOTS; i++){
-    const x = W * (0.12 + i * 0.19), v = m.crack[i];
-    if (v){ const u = Math.min(1, v / 8), pulse = 0.5 + 0.5 * Math.sin(t * (6 + u * 10)); miniGlow(ctx, x, H * 0.14, 60 * s, '255,' + Math.round(180 - u * 120) + ',70', 0.35 + u * 0.35 * pulse);
+    const x = sandbagSlotX(g, i), v = m.crack[i];
+    if (v){ const u = Math.min(1, v / SANDBAG_FUSE), pulse = 0.5 + 0.5 * Math.sin(t * (6 + u * 10)); miniGlow(ctx, x, H * 0.14, 60 * s, '255,' + Math.round(180 - u * 120) + ',70', 0.35 + u * 0.35 * pulse);
       ctx.fillStyle = '#1A1412'; ctx.beginPath(); ctx.moveTo(x - 4 * s, 0); ctx.lineTo(x + 8 * s, H * 0.07); ctx.lineTo(x - 6 * s, H * 0.14); ctx.lineTo(x + 6 * s, H * 0.21); ctx.lineTo(x - 2 * s, H * 0.26); ctx.lineTo(x - 14 * s, H * 0.2); ctx.lineTo(x - 2 * s, H * 0.13); ctx.lineTo(x - 14 * s, H * 0.07); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,' + Math.round(170 - u * 110) + ',60,' + (0.4 + 0.4 * pulse).toFixed(2) + ')'; ctx.fillRect(x - 3 * s, H * 0.05, 4 * s, H * 0.15); }
   }
   const px = W / 2, py = H * 0.9; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px, py + 14 * s, 50 * s, 12 * s, 0, 0, TAU); ctx.fill();
   [[-26, 0], [0, 0], [26, 0], [-13, -13], [13, -13]].forEach(function(b){ ctx.fillStyle = '#C8B078'; ctx.beginPath(); ctx.ellipse(px + b[0] * s, py + b[1] * s, 15 * s, 9 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#A89058'; ctx.fillRect(px + (b[0] - 6) * s, py + (b[1] - 1) * s, 12 * s, 2 * s); });
   m.focus = { x: p.x, y: p.y };
-  drawTopGiraffe(ctx, p.x, p.y, -Math.PI / 2, 0.78 * s, p.ph, { moving: p.moving });
-  if (m.carry){ ctx.fillStyle = '#C8B078'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 26 * s, 14 * s, 8 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#A89058'; ctx.fillRect(p.x - 6 * s, p.y - 27 * s, 12 * s, 2 * s); }
+  drawTopGiraffe(ctx, p.x, p.y, p.ang, 0.78 * s, p.ph, { moving: p.moving });
+  if (m.carry > 0){                                                             /* the bags lie across her back, one behind another */
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+    for (let k = 0; k < m.carry; k++){ const bx = (k - (m.carry - 1) / 2) * 11 * s - 2 * s; ctx.fillStyle = '#C8B078'; ctx.beginPath(); ctx.ellipse(bx, 0, 7 * s, 13 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#A89058'; ctx.fillRect(bx - 1 * s, -6 * s, 2 * s, 12 * s); }
+    ctx.restore();
+  }
 };
 
 /* ---------- Searchlight Sneak: two searchlights sweep the yard, and the terminals that open the gate have to be hacked from close by. ---------- */
 const SNEAK_SPOTS = [[0.14, 0.34], [0.86, 0.34], [0.3, 0.62], [0.7, 0.62], [0.5, 0.45], [0.14, 0.8], [0.86, 0.8]];
+/* how low each light dips toward the middle (radians below level, for the left light): its beam's edge crosses the middle of the yard just above the centre terminal,
+   however wide the screen (on a wide one the old 0.64 left a wedge round the centre terminal that no light ever reached) */
+function sneakReach(g){ return Math.min(0.64, Math.atan2(g.H * 0.22, g.W * 0.42) + 0.17); }
 registerMini({
   ch: COUNTER_CHAPTER, id: 'sneak', name: 'Searchlight Sneak', unit: 'terminals hacked', dur: 50, goal: 10,
   blurb: 'Fort Shortneck has two searchlights and a lot to hide.\nCreep from terminal to terminal, hack each one, and stay out of the light.',
@@ -129,15 +136,15 @@ registerMini({
   touchHint: 'Drag your finger: she walks toward it.\nStand next to the glowing terminal until it opens. The lights turn faster as you go.',
   goalText: 'Goal: hack 10 terminals in 50 seconds',
   init: function(m, g){
-    m.p = { x: g.W / 2, y: g.H * 0.9, ph: 0, moving: false }; m.lives = 3; m.inv = 0; m.term = 4; m.hack = 0; m.beam = [{ a: 0.9, d: 1 }, { a: 2.2, d: -1 }];
+    m.p = { x: g.W / 2, y: g.H * 0.9, ph: 0, moving: false, ang: -Math.PI / 2 }; m.lives = 3; m.inv = 0; m.term = 4; m.hack = 0; m.beam = [{ a: 0.9, d: 1 }, { a: 2.2, d: -1 }];
   },
   update: function(m, dt, g){
     const s = g.s, p = m.p, st = miniSteer(m, p.x, p.y);
     if (m.inv > 0) m.inv -= dt;
     p.x = clamp(p.x + st.x * 230 * s * dt, 22 * s, g.W - 22 * s); p.y = clamp(p.y + st.y * 230 * s * dt, g.H * 0.18, g.H * 0.96);
-    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13;
-    const sp = 0.55 + m.score * 0.045;
-    m.beam.forEach(function(b, i){ b.a += b.d * sp * dt; if (b.a > 2.5 || b.a < 0.64) b.d = -b.d; });
+    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13; miniFace(p, st, dt);
+    const sp = 0.55 + m.score * 0.045, r = sneakReach(g);
+    m.beam.forEach(function(b, i){ b.a += b.d * sp * dt; const lo = i ? 0.64 : r, hi = i ? Math.PI - r : 2.5; if (b.a > hi) b.d = -1; else if (b.a < lo) b.d = 1; });
     const T = SNEAK_SPOTS[m.term], tx = g.W * T[0], ty = g.H * T[1];
     if (Math.hypot(p.x - tx, p.y - ty) < 40 * s){ m.hack += dt; if (m.hack >= 1.1){ m.score++; m.hack = 0; SFX.level && SFX.level(); miniPop(m, tx, ty - 26 * s, 'Hacked!', '#9AF0FF'); let n = m.term; while (n === m.term) n = Math.floor(Math.random() * SNEAK_SPOTS.length); m.term = n; } }
     else m.hack = Math.max(0, m.hack - dt * 2);
@@ -167,5 +174,5 @@ MINI[COUNTER_CHAPTER].draw = function(ctx, m, g){
     ctx.fillStyle = '#3E4A5A'; ctx.fillRect(ox - 18 * s, oy - 18 * s, 36 * s, 36 * s); ctx.fillStyle = '#FFF4C0'; ctx.beginPath(); ctx.arc(ox, oy, 10 * s, 0, TAU); ctx.fill();
   });
   m.focus = { x: p.x, y: p.y };
-  drawTopGiraffe(ctx, p.x, p.y, -Math.PI / 2, 0.78 * s, p.ph, { moving: p.moving, alpha: m.inv > 0 && Math.floor(t * 14) % 2 ? 0.5 : 1 });
+  drawTopGiraffe(ctx, p.x, p.y, p.ang, 0.78 * s, p.ph, { moving: p.moving, alpha: m.inv > 0 && Math.floor(t * 14) % 2 ? 0.5 : 1 });
 };

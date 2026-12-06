@@ -3,6 +3,40 @@
 /* ========================= THE MARS FILMS ========================= */
 /* Three films: the SP-1 flies to Mars (with the Mutation Vial: the end of Chapter 12), Marine ships come down on the plain (after wave 15 of Chapter 13),
    and the SP-1 flies home (the end of Chapter 13). Like the other films, every frame is a pure function of time. */
+/* The films' own sounds, made the way the game makes all its others (a tone, a burst of filtered noise; nothing recorded), here and in the Air Chase films
+   (js/sky/44zzzzk-sky-films.js): the sea against a hull and round her legs, a splash, water pouring in, glass, a helicopter's rotor beat, a crash, a door,
+   and for the films from Mars to the Fort an engine's roar, the vial's hum, an alarm, wind, a step, a lift's chime and a fire.
+   filmSnd(kind, v) plays one, v (0 to 1) as loud as it is; filmRotor(t0, t1, gap0, gap1, v0, v1) is a rotor's beat from t0 to t1, its beats gap0 apart at the
+   start and gap1 at the end, from v0 to v1 loud; filmCues(own, more) puts the sounds among a film's own cues, in time order. */
+const FILM_SND = {
+  lap(v){ SFX.burst(0.24, 0.06 * v, 900, 320, 0.8, 0, 'lowpass'); },                                                                                      /* the sea against the hull */
+  wade(v){ SFX.burst(0.16, 0.08 * v, 1300, 380, 0.9, 0, 'lowpass'); SFX.burst(0.08, 0.035 * v, 3200, 1500, 1.2, 0.03, 'bandpass'); },                    /* a step in the shallows */
+  splash(v){ SFX.burst(0.36, 0.14 * v, 1600, 220, 0.8, 0, 'lowpass'); SFX.burst(0.22, 0.07 * v, 3400, 1200, 1.2, 0.03, 'bandpass'); SFX.tone('sine', 220, 90, 0.2, 0.05 * v, 0, 0); },
+  pour(v){ SFX.burst(1.2, 0.07 * v, 700, 320, 0.6, 0, 'lowpass'); SFX.burst(0.9, 0.03 * v, 2400, 1600, 0.8, 0.1, 'bandpass'); },                         /* water pouring in */
+  glass(v){ SFX.burst(0.22, 0.12 * v, 5600, 2800, 2, 0, 'highpass'); SFX.tone('triangle', 2600, 1800, 0.12, 0.05 * v, 0.02, 0); SFX.tone('triangle', 3300, 2500, 0.08, 0.035 * v, 0.08, 0); },
+  thud(v){ SFX.tone('sine', 80, 46, 0.11, 0.1 * v, 0, 0); SFX.burst(0.06, 0.025 * v, 520, 200, 0.7, 0, 'lowpass'); },                                     /* one beat of a rotor */
+  bang(v){ SFX.tone('sine', 150, 40, 0.4, 0.3 * v, 0, 0); SFX.burst(0.3, 0.2 * v, 1200, 120, 0.5, 0, 'bandpass'); },                                     /* an engine hit */
+  crash(v){ SFX.tone('sine', 120, 28, 0.7, 0.42 * v, 0, 0); SFX.burst(0.55, 0.26 * v, 1400, 80, 0.5, 0, 'bandpass'); SFX.burst(0.3, 0.1 * v, 4200, 1600, 1.4, 0.05, 'highpass'); SFX.tone('sawtooth', 90, 40, 0.4, 0.06 * v, 0.04, 0); },
+  slide(v){ SFX.burst(0.8, 0.05 * v, 500, 1300, 3, 0, 'bandpass'); },                                                                                    /* a door running back on its rail */
+  clunk(v){ SFX.tone('square', 150, 70, 0.14, 0.08 * v, 0, 0); SFX.burst(0.08, 0.09 * v, 900, 300, 1, 0, 'lowpass'); },
+  whir(v){ SFX.tone('sawtooth', 380, 560, 0.35, 0.02 * v, 0, 0); SFX.tone('square', 760, 1100, 0.3, 0.008 * v, 0.02, 0); },                               /* a drone going by */
+  horn(v){ SFX.tone('sawtooth', 110, 108, 0.9, 0.06 * v, 0, 0); SFX.tone('sawtooth', 165, 162, 0.9, 0.035 * v, 0, 0); },                                    /* a boat's horn, far off */
+  rumble(v){ SFX.burst(1.5, 0.11 * v, 240, 80, 0.7, 0, 'lowpass'); SFX.tone('sawtooth', 52, 44, 1.3, 0.04 * v, 0, 0); },                                    /* a rocket engine's roar */
+  hum(v){ SFX.tone('sine', 220, 226, 1.3, 0.04 * v, 0, 0); SFX.tone('sine', 331, 337, 1.1, 0.022 * v, 0.12, 0); },                                         /* the vial, humming */
+  siren(v){ SFX.tone('square', 620, 900, 0.45, 0.022 * v, 0, 0); SFX.tone('square', 900, 620, 0.45, 0.022 * v, 0.45, 0); },                               /* an alarm, one rise and fall */
+  wind(v){ SFX.burst(1.6, 0.05 * v, 520, 260, 0.6, 0, 'bandpass'); },
+  step(v){ SFX.tone('sine', 120, 70, 0.09, 0.06 * v, 0, 0); SFX.burst(0.06, 0.03 * v, 700, 260, 0.8, 0, 'lowpass'); },                                     /* a hoof on a hard floor */
+  ding(v){ SFX.tone('sine', 1320, 1320, 0.5, 0.05 * v, 0, 0); SFX.tone('sine', 990, 990, 0.7, 0.04 * v, 0.2, 0); },                                         /* a lift arriving */
+  crackle(v){ for (let k = 0; k < 4; k++) SFX.burst(0.05, 0.05 * v, 3000, 1400, 1.5, k * 0.13, 'highpass'); SFX.burst(0.9, 0.04 * v, 400, 200, 0.6, 0, 'lowpass'); }    /* a fire still burning */
+};
+function filmSnd(k, v){ try { if (FILM_SND[k]) FILM_SND[k](v === undefined ? 1 : v); } catch (e) {} }
+function filmRotor(t0, t1, gap0, gap1, v0, v1){
+  const out = [];
+  for (let t = t0; t < t1; ){ const f = (t - t0) / Math.max(0.01, t1 - t0), v = v0 + (v1 - v0) * f, at = Math.round(t * 1000) / 1000;
+    out.push([at, () => { if (!G.cut || G.cut.t - at < 0.15) filmSnd('thud', v); }]); t += gap0 + (gap1 - gap0) * f; }                              /* a slow frame fires the beats it missed at once: only the latest one sounds */
+  return out;
+}
+function filmCues(own, more){ return own.concat(more).sort(function(a, b){ return a[0] - b[0]; }); }
 function marsPlanet(ctx, cx, cy, r){
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
   const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r); g.addColorStop(0, '#E88A5A'); g.addColorStop(0.6, '#B8502E'); g.addColorStop(1, '#6A2A18'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
@@ -94,7 +128,9 @@ MARS_FILMS.mars = {
     marsFilmCaps(ctx, MARS_TRIP_CAPS, t, '#FF9A6A');
     const f = marsFilmFade([MARS_TRIP_T.B, MARS_TRIP_T.C], MARS_TRIP_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[1.0, () => SFX.click()], [4.0, () => SFX.level()], [6.0, () => SFX.zap()], [6.4, () => SFX.whoosh()], [10.0, () => SFX.whoosh()], [14.4, () => SFX.boom()], [16.0, () => SFX.click()]]
+  cues: filmCues([[1.0, () => SFX.click()], [6.0, () => SFX.zap()], [6.4, () => SFX.whoosh()], [10.0, () => SFX.whoosh()], [14.4, () => SFX.boom()], [16.0, () => SFX.click()]], [
+    [1.4, () => filmSnd('hum', 0.6)], [4.0, () => filmSnd('hum', 0.9)], [5.6, () => filmSnd('rumble', 1)], [7.0, () => filmSnd('rumble', 0.5)],                  /* the vial, then the SP-1's engine */
+    [12.2, () => filmSnd('rumble', 0.8)], [13.4, () => filmSnd('rumble', 0.6)], [15.4, () => filmSnd('wind', 0.6)], [16.9, () => filmSnd('wind', 0.5)]])        /* the landing burn, and the wind on the plain */
 };
 /* ---- film 2 (8 s): Marine ships come down on the plain, and the dust aliens look up ---- */
 const MARS_SHIPS_END = 8;
@@ -216,6 +252,8 @@ MARS_FILMS.marshome = {
     marsFilmCaps(ctx, MARS_HOME_CAPS, t, '#FF9A6A');
     const f = marsFilmFade([MARS_HOME_T.B, MARS_HOME_T.C, MARS_HOME_T.D, MARS_HOME_T.E], MARS_HOME_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
-  cues: [[1.2, () => SFX.zap()], [1.6, () => SFX.boom()], [2.6, () => SFX.whoosh()], [6.4, () => SFX.whoosh()], [11.6, () => SFX.level()], [17.0, () => SFX.whoosh()], [19.5, () => SFX.boom()], [23.4, () => SFX.click()], [24.6, () => SFX.click()], [25.4, () => SFX.click()], [26.4, () => SFX.click()], [27.2, () => SFX.level()]]
+  cues: filmCues([[1.2, () => SFX.zap()], [1.6, () => SFX.boom()], [2.6, () => SFX.whoosh()], [6.4, () => SFX.whoosh()], [17.0, () => SFX.whoosh()], [19.5, () => SFX.boom()], [23.4, () => SFX.click()], [24.6, () => SFX.click()], [25.4, () => SFX.click()], [26.4, () => SFX.click()]], [
+    [1.0, () => filmSnd('rumble', 1)], [2.3, () => filmSnd('rumble', 0.7)], [11.4, () => filmSnd('rumble', 0.7)], [12.6, () => filmSnd('wind', 0.6)],          /* liftoff, and coming down through Earth's air */
+    [16.6, () => filmSnd('wind', 0.6)], [18.1, () => filmSnd('wind', 0.4)], [22.6, () => filmSnd('slide', 0.7)], [25.6, () => filmSnd('clunk', 0.6)], [27.2, () => filmSnd('hum', 0.9)]])   /* the long grass, the city's door, the lab, the vial */
 };
 

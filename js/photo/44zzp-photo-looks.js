@@ -8,8 +8,8 @@
                They are made from a fixed seed, so the same photo always glitches and paints the same way.
      FRAMES    Wooden, Polaroid, Film strip, Savanna leaves, Frost, Neon and Stars. The frame is drawn after the filter, so it stays in color.
      TIME OF DAY  a slider for the hour (every half hour). It tints and darkens the backdrop and the figures, adds stars and a moon at night and a glow
-               on the horizon at dawn and dusk, and moves the light the shadows come from. "The backdrop's own light" puts it back. The indoor Studio
-               backdrop has no sky, so it has no hour.
+               on the horizon at dawn and dusk, and moves the light the shadows come from. "The backdrop's own light" puts it back. The Studio (indoors),
+               The Deep (under the sea) and The Moon (no air) have no sky to change, so they have no hour (PHOTO_NO_SKY).
      FREEZE    every creature in the picture can be frozen in a block of ice, to hold a pose for the shot.
    photoRender is wrapped (this file loads after 44n, 44o and 44p, so it is the outermost): the picture is drawn as before onto a spare canvas, then
    graded, filtered and framed onto the real one. Selection rings are drawn last, so they are never filtered.
@@ -48,7 +48,8 @@ const PHOTO_FRAMES = ['None', 'Wooden', 'Polaroid', 'Film strip', 'Savanna leave
     return { m: [255, 255, 255], night: 0 };
   }
   const hourOf = function(){ return PHOTO.tod >= 0 ? PHOTO.tod / 2 : null; };
-  const hasSky = function(){ return PHOTO.bg !== 4; };                           /* the Studio backdrop is indoors */
+  const PHOTO_NO_SKY = { 'Studio': 'The Studio is indoors', 'The Deep': 'The Deep is under the sea', 'The Moon': 'The Moon has no air' };      /* by name: no moon, stars or dawn glow here */
+  const hasSky = function(){ return !PHOTO_NO_SKY[PHOTO_BG[PHOTO.bg]]; };
   /* where the light comes from, as the fractions PHOTO_SUN uses (x across, y down: a bigger y is a lower sun) */
   function sunFrac(h){
     if (h >= 6 && h <= 19){ const t = (h - 6) / 13; return [0.1 + 0.8 * t, 0.62 - Math.sin(Math.PI * t) * 0.5]; }
@@ -194,7 +195,7 @@ const PHOTO_FRAMES = ['None', 'Wooden', 'Polaroid', 'Film strip', 'Savanna leave
     const sky = hasSky(), t = PHOTO.tod >= 0 ? PHOTO.tod : 24;
     return lab('Filter') + chips(PHOTO_FILTERS, PHOTO.filter | 0, 'ward-photo-look-filter-') + lab('Frame') + chips(PHOTO_FRAMES, PHOTO.frame | 0, 'ward-photo-look-frame-') +
       lab('Time of day') + (sky ? '<div class="ptod"><input id="photoTod" type="range" min="0" max="47" step="1" value="' + Math.min(47, t) + '"><b id="photoTodText">' + (PHOTO.tod >= 0 ? hourText(PHOTO.tod) : 'the backdrop\'s own light') + '</b>' +
-        '<button class="pchip' + (PHOTO.tod < 0 ? ' on' : '') + '" data-a="ward-photo-look-tod-reset">The backdrop\'s own light</button></div>' : '<div class="sub" style="margin:2px 0">The Studio is indoors, so it has no sky to change. Pick another backdrop.</div>') +
+        '<button class="pchip' + (PHOTO.tod < 0 ? ' on' : '') + '" data-a="ward-photo-look-tod-reset">The backdrop\'s own light</button></div>' : '<div class="sub" style="margin:2px 0">' + PHOTO_NO_SKY[PHOTO_BG[PHOTO.bg]] + ', so it has no sky to change. Pick another backdrop.</div>') +
       lab('Creatures') + '<div class="pchips"><button class="pchip' + (PHOTO.freeze ? ' on' : '') + '" data-a="ward-photo-look-freeze">Freeze every creature in ice</button></div>' +
       '<div class="sub" style="margin:6px 0 0">Stickers are in the Effects tab. Everything here is saved with the picture and in its photo code.</div>';
   };

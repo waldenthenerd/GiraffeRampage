@@ -548,6 +548,8 @@ function miniSteer(m, px, py){
   const mg = Math.hypot(x, y); if (mg > 1){ x /= mg; y /= mg; }
   return { x: x, y: y };
 }
+/* turn her the way she is walking (st from miniSteer), quickly but not in one frame, for the top-down minigames that move her straight: p.ang, facing up at first */
+function miniFace(p, st, dt){ if (p.ang === undefined) p.ang = -Math.PI / 2; if (st.x || st.y) p.ang -= angDiff(p.ang, Math.atan2(st.y, st.x)) * Math.min(1, dt * 14); return p.ang; }
 function startMini(ch, then, from){
   const def = MINI[ch];
   if (!def){ return false; }

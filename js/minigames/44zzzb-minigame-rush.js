@@ -24,13 +24,13 @@ registerMini({
   touchHint: 'Drag your finger: she walks toward it.\nChairs, trolleys and drones cross the hall in lanes: slip between them.',
   goalText: 'Goal: reach the elevator 6 times in 45 seconds',
   init: function(m, g){
-    m.p = { x: g.W / 2, y: g.H * 0.92, ph: 0, moving: false }; m.lives = 3; m.inv = 0; m.level = 0; m.lanes = rushLanes(m, g, 0); m.dingT = 0;
+    m.p = { x: g.W / 2, y: g.H * 0.92, ph: 0, moving: false, ang: -Math.PI / 2 }; m.lives = 3; m.inv = 0; m.level = 0; m.lanes = rushLanes(m, g, 0); m.dingT = 0;
   },
   update: function(m, dt, g){
     const s = g.s, p = m.p, st = miniSteer(m, p.x, p.y);
     if (m.inv > 0) m.inv -= dt; if (m.dingT > 0) m.dingT -= dt;
     p.x = clamp(p.x + st.x * 250 * s * dt, 22 * s, g.W - 22 * s); p.y = clamp(p.y + st.y * 250 * s * dt, g.H * 0.05, g.H * 0.96);
-    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13;
+    p.moving = !!(st.x || st.y); if (p.moving) p.ph += dt * 13; miniFace(p, st, dt);
     for (let i = 0; i < m.lanes.length; i++){
       const L = m.lanes[i], span = g.W + 240 * s;
       for (let k = 0; k < L.objs.length; k++){
@@ -87,5 +87,5 @@ MINI[TOWER_CHAPTER].draw = function(ctx, m, g){
     }
   }
   m.focus = { x: p.x, y: p.y };
-  drawTopGiraffe(ctx, p.x, p.y, -Math.PI / 2, 0.78 * s, p.ph, { moving: p.moving, alpha: m.inv > 0 && Math.floor(t * 14) % 2 ? 0.5 : 1 });
+  drawTopGiraffe(ctx, p.x, p.y, p.ang, 0.78 * s, p.ph, { moving: p.moving, alpha: m.inv > 0 && Math.floor(t * 14) % 2 ? 0.5 : 1 });
 };
