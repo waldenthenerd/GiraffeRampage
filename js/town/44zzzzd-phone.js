@@ -6,17 +6,17 @@
    Earbuds (Pods) play the chosen song in town; Pods Plus also in the menus and in runs, over the chapter's music (the song's loudness follows the run as it
    does for the chapter's own music); Pods Max can shuffle through every record she has heard. They are off in films and minigames, where the music is the
    picture's, and the jukebox's record wins while it plays (it follows her round the town). The games run on their own timer while their canvas is on screen and stop when it is not. */
-const PH = { game: null, raf: 0, shuf: { id: '', at: 0 }, overAt: 0 };
+const PH = { game: null, raf: 0, shuf: { id: '', bars: 0, done: false }, overAt: 0 };
 
 /* ---- what plays ---- */
 function phHeardList(){ const h = jbHeard(); return jbCatalog().filter(function(r){ return h[r.id] && BAND_SONGS[r.id]; }); }
 function phSongNow(){
   const g = gadData(); if (!gadOn('buds')) return '';
   if (g.mode === 'shuffle' && gadTier('buds') >= 3){
-    const list = phHeardList(), now = performance.now();
-    if (list.length && (!PH.shuf.id || now > PH.shuf.at || !list.some(function(r){ return r.id === PH.shuf.id; }))){
+    const list = phHeardList();
+    if (list.length && (!PH.shuf.id || PH.shuf.done || !list.some(function(r){ return r.id === PH.shuf.id; }))){
       let n = list[Math.floor(Math.random() * list.length)].id; if (list.length > 1 && n === PH.shuf.id) n = list[(list.findIndex(function(r){ return r.id === n; }) + 1) % list.length].id;
-      PH.shuf.id = n; PH.shuf.at = now + 100000;
+      PH.shuf.id = n; PH.shuf.bars = 0; PH.shuf.done = false;
     }
     return PH.shuf.id;
   }
@@ -41,6 +41,16 @@ function phBudsPlay(){                                 /* may the earbuds be pla
     w.theme = song; w.shift = 0; if (!run){ w.lvl = 1; w.run = false; w.rest = false; }
   };
 })();
+
+/* on shuffle the song gives way to another once the band has played it through, as the jukebox's shuffle does (jbSongBars, 44zzzz-jukebox.js) */
+const bandBarBeforePods = bandBar;
+bandBar = function(R, S){
+  const was = S.theme;
+  bandBarBeforePods.apply(this, arguments);
+  if (R.offline || !PH.shuf.id || S.theme !== PH.shuf.id) return;
+  if (S.theme !== was) PH.shuf.bars = 0;
+  if (++PH.shuf.bars >= jbSongBars(S.song)) PH.shuf.done = true;
+};
 
 /* ---- the phone ---- */
 const PH_APPS = [

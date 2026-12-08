@@ -19,7 +19,7 @@ const GAD_ITEMS = [
   { id: 'buds3', fam: 'buds', tier: 3, name: 'Pods Max', need: 13, cost: { gems: 300 }, blurb: 'Adds shuffle: the phone plays through every record she has heard.' },
   { id: 'cam1', fam: 'cam', tier: 1, name: 'Frame Kit', need: 4, cost: { coin: 20 }, blurb: 'For the Photo booth: three more frames (Gold, Hearts and Circuit).' },
   { id: 'cam2', fam: 'cam', tier: 2, name: 'Studio Pro Camera', need: 9, cost: { gems: 200 }, blurb: 'For the Photo booth: three more filters (Neon, Thermal and Dream).' },
-  { id: 'lamp1', fam: 'lamp', tier: 1, name: 'Torch', need: 5, cost: { coin: 8 }, blurb: 'In the dark of a run her own light reaches about a third further.' },
+  { id: 'lamp1', fam: 'lamp', tier: 1, name: 'Torch', need: 5, cost: { coin: 25 }, blurb: 'In the dark of a run her own light reaches about a third further.' },
   { id: 'lamp2', fam: 'lamp', tier: 2, name: 'Night Goggles', need: 12, cost: { gems: 220 }, blurb: 'Her light reaches nearly twice as far, and the night is a good deal paler.' }
 ];
 const GAD_BY_ID = {}; GAD_ITEMS.forEach(function(it){ GAD_BY_ID[it.id] = it; });
@@ -44,6 +44,10 @@ function gadOn(f){ return gadOwn(f) && gadData().on[f] === 1; }
 function gadPhone(){ return gadTier('phone'); }
 function gadPrice(it){ return { gold: it.cost.coin ? it.cost.coin * townCoin() : 0, gems: it.cost.gems | 0 }; }
 function gadPriceText(it){ const p = gadPrice(it); return p.gold ? fmt(p.gold) + ' gold' : p.gems + ' gems'; }
+function gadShortText(it){                             /* under a gem price she cannot pay yet: how many more it takes */
+  const p = gadPrice(it), short = p.gems - (Save.data.gems | 0);
+  return p.gems && short > 0 ? '<small class="gd-need">need ' + fmt(short) + ' more gem' + (short === 1 ? '' : 's') + '</small>' : '';
+}
 function gadCanBuy(it){
   if (gadTier(it.fam) !== it.tier - 1 || !townDoneCh(it.need)) return false;
   const p = gadPrice(it); return goldInt(Save.data.gold) >= p.gold && (Save.data.gems | 0) >= p.gems;
@@ -67,7 +71,7 @@ function gadShowStore(){
       const have = own >= it.tier, next = own === it.tier - 1, open = townDoneCh(it.need), can = gadCanBuy(it);
       html += '<div class="gd-row' + (have ? ' have' : '') + (!have && !next ? ' far' : '') + '"><span class="gd-ico gd-' + f + '"></span><span class="gd-n"><b>' + it.name + '</b><small>' + it.blurb + '</small>' +
         (!have && next && !open ? '<em>Finish ' + gadChapterName(it.need) + ' to unlock</em>' : !have && !next ? '<em>Needs the one before it</em>' : '') + '</span>' +
-        (have ? '<span class="gd-b gd-own">Owned</span>' : next && open ? '<button class="gd-b" data-a="town-gad-buy-' + it.id + '"' + (can ? '' : ' disabled') + '>' + gadPriceText(it) + '</button>' : '<span class="gd-b gd-lock">' + (next ? 'Locked' : '—') + '</span>') + '</div>';
+        (have ? '<span class="gd-b gd-own">Owned</span>' : next && open ? '<button class="gd-b" data-a="town-gad-buy-' + it.id + '"' + (can ? '' : ' disabled') + '>' + gadPriceText(it) + gadShortText(it) + '</button>' : '<span class="gd-b gd-lock">' + (next ? 'Locked' : '—') + '</span>') + '</div>';
     });
     if (own && (f === 'buds' || f === 'lamp')) html += '<div class="gd-eq"><button class="tbtn" data-a="town-gad-eq-' + f + '">' + (f === 'buds' ? 'Earbuds' : 'Light') + ': <b>' + (g.on[f] === 1 ? 'ON' : 'OFF') + '</b></button></div>';
   });

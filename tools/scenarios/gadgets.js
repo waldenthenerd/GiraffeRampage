@@ -46,6 +46,15 @@
     Town.x = 760; frames(6); out.nearCounter = Town.near && Town.near.label; check('counter', !!Town.near && Town.near.b.id === 'gcounter');
     press('KeyE'); frames(2); check('shopOpens', !!document.querySelector('.tp-electro')); out.shopRows = document.querySelectorAll('.gd-row').length; check('shopRows', out.shopRows === GAD_ITEMS.length);
     if (view === 'shop'){ QA.done(out); return; }
+    (function(){                                                  /* a gem price she cannot pay says how many more gems it takes; one she can pay says nothing more */
+      var gd = gadData(), op = gd.own.phone, c11 = Save.data.chapter11Complete, gm = Save.data.gems;
+      gd.own.phone = 2; Save.data.chapter11Complete = true; Save.data.gems = 10; gadShowStore();
+      var b = document.querySelector('[data-a="town-gad-buy-phone3"]'); out.gemNeed = b && b.textContent;
+      check('gemsShort', !!b && b.disabled && /need 240 more gems/.test(b.textContent) && gadShortText(GAD_BY_ID.phone3).indexOf('240') > 0);
+      Save.data.gems = 1000; gadShowStore(); b = document.querySelector('[data-a="town-gad-buy-phone3"]'); check('gemsEnough', !!b && !b.disabled && !/need/.test(b.textContent));
+      check('goldNoNeed', gadShortText(GAD_BY_ID.lamp1) === '' && GAD_BY_ID.lamp1.cost.coin > GAD_BY_ID.cam1.cost.coin && GAD_BY_ID.lamp1.cost.coin < GAD_BY_ID.phone2.cost.coin);   /* the Torch sits between the chapters either side of it */
+      gd.own.phone = op; Save.data.chapter11Complete = c11; Save.data.gems = gm; gadShowStore();
+    })();
     act('town-gad-buy-buds1'); check('boughtBuds', gadTier('buds') === 1 && gadOn('buds'));
     act('town-gad-eq-buds'); check('budsOff', !gadOn('buds')); act('town-gad-eq-buds'); check('budsOn', gadOn('buds'));
     closeAll();
@@ -106,7 +115,10 @@
     Jukebox.on = 'town'; check('jukeboxWins', !phBudsPlay()); Jukebox.on = null;
     Save.data.gad.on.buds = 0; check('budsOutSilent', !phBudsPlay() && phSongNow() === ''); Save.data.gad.on.buds = 1;
     check('noSongNotHeard', (function(){ Save.data.gad.song = 'boss5'; delete heard.boss5; var s = phSongNow(); Save.data.gad.song = 'savanna'; return s === ''; })());
-    Save.data.gad.own.buds = 3; heard.mars = 1; act('town-ph-shuf'); check('shuffleOn', gadData().mode === 'shuffle'); var sh = phSongNow(); check('shufflePicks', !!sh && !!heard[sh]); act('town-ph-shuf'); check('shuffleOff', gadData().mode === 'one');
+    Save.data.gad.own.buds = 3; heard.mars = 1; act('town-ph-shuf'); check('shuffleOn', gadData().mode === 'shuffle'); var sh = phSongNow(); check('shufflePicks', !!sh && !!heard[sh]);
+    var sb = bandState(), sc = { theme: sh, lvl: 1, tempo: 1, shift: 0 }; bandBar(Music.R, sb, sc, { run: false }, SFX.ctx.currentTime + 1);          /* a shuffled song plays through before the next */
+    var shOne = PH.shuf.bars === 1 && !PH.shuf.done && phSongNow() === sh; PH.shuf.bars = jbSongBars(sb.song) - 2; bandBar(Music.R, sb, sc, { run: false }, SFX.ctx.currentTime + 2); var shMid = !PH.shuf.done && phSongNow() === sh;
+    bandBar(Music.R, sb, sc, { run: false }, SFX.ctx.currentTime + 3); var sh2 = phSongNow(); out.shuffle = [sh, sh2]; check('shuffleWholeSong', shOne && shMid && sh2 !== sh && !!heard[sh2] && !PH.shuf.done && PH.shuf.bars === 0); act('town-ph-shuf'); check('shuffleOff', gadData().mode === 'one');
     Save.data.gad.own.buds = 1; Save.data.gad.mode = 'shuffle'; PH.shuf.id = ''; check('shuffleNeedsMax', phSongNow() === 'savanna'); Save.data.gad.mode = 'one'; Save.data.gad.own.buds = 2;
     /* ---- the café ---- */
     Save.data.chapter1Complete = true; closeAll();
@@ -157,6 +169,18 @@
     var bad = [], sums = {}; [[5, 0], [6, 0], [7, 0], [0, 8], [0, 9], [0, 10], [2, 9], [5, 3]].forEach(function(fr){ PHOTO.filter = fr[0]; PHOTO.frame = fr[1]; try { photoRender(pc, true); var d = pc.getContext('2d').getImageData(0, 0, 480, 270).data, s = 0; for (var q = 0; q < d.length; q += 97) s += d[q]; sums[fr.join('/')] = s; } catch (e){ bad.push(fr.join('/') + ' ' + e.message); } });
     check('photoDraws', bad.length === 0); out.photoBad = bad; PHOTO.filter = 0; PHOTO.frame = 0; photoRender(pc, true); var plain = (function(){ var d = pc.getContext('2d').getImageData(0, 0, 480, 270).data, s = 0; for (var q = 0; q < d.length; q += 97) s += d[q]; return s; })();
     check('photoDiffers', ['5/0', '6/0', '7/0', '0/8', '0/9', '0/10'].every(function(k){ return sums[k] !== plain; }));
+    (function(){                                                  /* dragging with a filter on: no new canvas on every drawing, a half-size quick version meanwhile, and the full one when let go */
+      var made = 0, ce = document.createElement; document.createElement = function(t){ if (String(t).toLowerCase() === 'canvas') made++; return ce.apply(document, arguments); };
+      try { [5, 6, 7].forEach(function(f){ PHOTO.filter = f; photoRender(pc, false); }); made = 0; [5, 6, 7, 5, 6, 7].forEach(function(f){ PHOTO.filter = f; photoRender(pc, false); }); } finally { document.createElement = ce; }
+      out.photoCanvasesMade = made; check('filterNoNewCanvas', made === 0);
+      var cv = document.getElementById('photoCv'), sum = function(){ var d = pc.getContext('2d').getImageData(0, 0, 480, 270).data, t = 0; for (var q = 0; q < d.length; q += 97) t += d[q]; return t; };
+      PHOTO.filter = 6; PHOTO_DRAG.on = true; photoRender(pc, false); var quick = sum(); PHOTO_DRAG.on = false; photoRender(pc, false); var full = sum();
+      out.dragSums = [quick, full]; check('dragQuickLooksAlike', !!PHOTO_DRAG.cv && PHOTO_DRAG.cv.width === 240 && PHOTO_DRAG.cv.getContext('2d').getContextAttributes().willReadFrequently === true && Math.abs(quick - full) < full * 0.08);
+      var b = photoBounds(-1), r = cv.getBoundingClientRect(), ev = function(type){ return new PointerEvent(type, { pointerId: 7, bubbles: true, clientX: r.left + b.x * r.width / cv.width, clientY: r.top + b.y * r.height / cv.height }); };
+      var draws = 0, pd = photoDraw; photoDraw = function(){ draws++; return pd.apply(this, arguments); };
+      try { cv.dispatchEvent(ev('pointerdown')); var down = PHOTO_DRAG.on && PHOTO.sel === -1; cv.dispatchEvent(ev('pointermove')); draws = 0; cv.dispatchEvent(ev('pointerup')); check('dragFlag', down && !PHOTO_DRAG.on && draws === 1); } finally { photoDraw = pd; }
+      PHOTO.filter = 0;
+    })();
     check('chipsLocked', photoLookBody().indexOf('class="pchip locked" disabled') > 0 && gadPhotoOpen('filter', 4) && !gadPhotoOpen('filter', 5) && !gadPhotoOpen('frame', 8));
     PHOTO.filter = 0; photoAction('ward-photo-look-filter-6'); check('lockedRefused', PHOTO.filter === 0); photoAction('ward-photo-look-frame-9'); check('lockedFrameRefused', PHOTO.frame === 0);
     Save.data.chapter4Complete = true; Save.data.chapter9Complete = true; gadBuy('cam1'); photoAction('ward-photo-look-frame-9'); check('frameKit', PHOTO.frame === 9); photoAction('ward-photo-look-filter-6'); check('stillNoFilter', PHOTO.filter === 0);

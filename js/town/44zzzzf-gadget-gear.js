@@ -7,13 +7,27 @@
    goggles make the night paler and wash it faintly green. */
 PHOTO_FILTERS.push('Neon', 'Thermal', 'Dream');
 PHOTO_FRAMES.push('Gold', 'Hearts', 'Circuit');
+const PHOTO_DRAG = { on: false, cv: null };             /* something in the picture is being dragged (the filters draw a quicker version meanwhile) */
 const GAD_PHOTO_NEED = { filter: 2, frame: 1 };          /* the camera tier that opens the new places */
 function gadPhotoOpen(kind, i){ return i < (kind === 'filter' ? 5 : 8) || gadTier('cam') >= GAD_PHOTO_NEED[kind]; }
 (function(){
   const clamp8 = function(v){ return v < 0 ? 0 : v > 255 ? 255 : v; };
-  const soft = function(c, W, H, k){                      /* a blurred copy of the picture: small and stretched back */
-    const t = document.createElement('canvas'); t.width = Math.max(8, Math.ceil(W / k)); t.height = Math.max(8, Math.ceil(H / k));
-    const g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(c.canvas, 0, 0, t.width, t.height); return t;
+  const softCv = {};
+  const soft = function(c, W, H, k){                      /* a blurred copy of the picture: small and stretched back (one canvas per size, kept, not made on every drawing) */
+    const w = Math.max(8, Math.ceil(W / k)), h = Math.max(8, Math.ceil(H / k)), key = w + 'x' + h;
+    let t = softCv[key]; if (!t){ t = softCv[key] = document.createElement('canvas'); t.width = w; t.height = h; }
+    const g = t.getContext('2d'); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = true; g.drawImage(c.canvas, 0, 0, w, h); return t;
+  };
+  /* while something is dragged, Neon and Thermal (which read every pixel back) work on a picture of half the size, stretched back; when it is let go the
+     picture is drawn again at full size. The half-size canvas is read back on every drawing, so it lives in CPU memory */
+  const DRAG = PHOTO_DRAG;
+  const half = function(c, W, H, f){
+    const w = Math.ceil(W / 2), h = Math.ceil(H / 2);
+    if (!DRAG.cv){ DRAG.cv = document.createElement('canvas'); }
+    const t = DRAG.cv; if (t.width !== w || t.height !== h){ t.width = w; t.height = h; }
+    const g = t.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = true; g.drawImage(c.canvas, 0, 0, w, h);
+    FILTER[f](g, w, h);
+    c.save(); c.imageSmoothingEnabled = true; c.drawImage(t, 0, 0, W, H); c.restore();
   };
   const FILTER = {
     5: function(c, W, H){                                 /* neon: deeper colours, hard contrast, a glow */
@@ -78,12 +92,20 @@ function gadPhotoOpen(kind, i){ return i < (kind === 'filter' ? 5 : 8) || gadTie
     const keepF = PHOTO.filter, keepR = PHOTO.frame;
     try { PHOTO.filter = FILTER[f] ? 0 : keepF; PHOTO.frame = FRAME[fr] ? 0 : keepR; render(cv, false); } finally { PHOTO.filter = keepF; PHOTO.frame = keepR; }
     const c = cv.getContext('2d'), W = cv.width, H = cv.height;
-    if (FILTER[f]) try { FILTER[f](c, W, H); } catch (e) {}
+    if (FILTER[f]) try { if (DRAG.on && (f === 5 || f === 6)) half(c, W, H, f); else FILTER[f](c, W, H); } catch (e) {}
     if (FRAME[fr]) try { c.save(); FRAME[fr](c, W, H); c.restore(); } catch (e) {}
     if (ui && PHOTO.sel !== -2){
       const b = photoBounds(PHOTO.sel);
       if (b){ c.save(); c.setLineDash([7, 5]); c.lineWidth = 2.4; c.strokeStyle = '#FFD84D'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 3; c.beginPath(); c.ellipse(b.x, b.y, b.rx, b.ry, 0, 0, TAU); c.stroke(); c.restore(); }
     }
+  };
+  const bind = photoBind;
+  photoBind = function(){
+    bind.apply(this, arguments);
+    const cv = document.getElementById('photoCv'); if (!cv) return;
+    cv.addEventListener('pointerdown', function(){ DRAG.on = PHOTO.sel !== -2; });          /* after the studio's own: it has chosen what is picked up */
+    const end = function(){ if (!DRAG.on) return; DRAG.on = false; if (FILTER[PHOTO.filter | 0]) photoDraw(); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   };
   /* choosing a place that has not been bought is refused; the chips say so */
   const body = photoLookBody;
