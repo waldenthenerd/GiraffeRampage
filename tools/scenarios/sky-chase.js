@@ -165,7 +165,9 @@
     SKY_TUNE.scroll = sv;
     Sky.dbits = []; Sky.gun = 'right'; Sky.sw = 0; skyFire(); var brass = Sky.dbits.filter(function(b){ return b.k === 'brass'; }).length;
     var dr = skyEnemy('rotor'); dr.x = 300; dr.y = 200; dr.hp = 0; skyKill(dr); var bits = Sky.dbits.filter(function(b){ return b.k !== 'brass'; }).length;
-    var fx0 = Sky.fx.length; steps(60); check('bits', brass === 1 && bits >= 4 && Sky.dbits.filter(function(b){ return b.k !== 'brass'; }).length === 0 && fx0 >= 0);                 /* the pieces fall and are gone (the gun keeps throwing brass) */
+    Sky.dbits.forEach(function(b){ if (b.k !== 'brass') b.life = 1; });                                                                                           /* the pieces land with a soft splash: one, not one per piece */
+    var calls = 0, splashes = 0, ws = skyWreckSplash; skyWreckSplash = function(){ var was = Sky.splashT; calls++; ws.apply(this, arguments); if (Sky.splashT !== was) splashes++; };
+    var fx0 = Sky.fx.length; try { steps(60); } finally { skyWreckSplash = ws; } out.wreckSplash = [calls, splashes]; check('wreckSplash', calls === bits && splashes === 1); check('bits', brass === 1 && bits >= 4 && Sky.dbits.filter(function(b){ return b.k !== 'brass'; }).length === 0 && fx0 >= 0);                 /* the pieces fall and are gone (the gun keeps throwing brass) */
     Sky.hull = Sky.max * 0.1; Sky.inv = 99; var sm0 = Sky.fx.filter(function(f){ return f.smoke; }).length; Sky.en = []; Sky.q = []; steps(60); check('hurtSmoke', Sky.fx.filter(function(f){ return f.smoke; }).length > sm0);
     /* a minute of real play with the sea filling up as it goes: no two things on the water ever inside each other */
     skyStart(4); Sky.inv = 1e9; Sky.q = []; Sky.en = []; Sky.ws = 'intro'; Sky.wt = 1e9; var worst = 1e9, seen = {};

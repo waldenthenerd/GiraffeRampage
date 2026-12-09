@@ -274,6 +274,12 @@ skyDrawShots = function(ctx){
   ctx.lineCap = 'butt';
   skyDrawShotsBase.apply(this, arguments);
 };
+/* a piece of a drone landing in the sea: a soft splash, quieter than a run's, and no more than one in a seventh of a second however many pieces land */
+function skyWreckSplash(sz){
+  if (Math.abs(Sky.t - (Sky.splashT === undefined ? -9 : Sky.splashT)) < 0.14) return;
+  Sky.splashT = Sky.t;
+  try { SFX.burst(0.14, 0.035 + 0.02 * Math.min(1, sz || 0), 900 + Math.random() * 300, 240, 0.8, 0, 'lowpass'); } catch (e) {}
+}
 function skyBit(o){ if (!Sky.dbits) Sky.dbits = []; if (Sky.dbits.length < 140) Sky.dbits.push(Object.assign({ t: 0, a: Math.random() * TAU, va: (Math.random() - 0.5) * 18 }, o)); }
 const skyFireBase = skyFire;
 skyFire = function(gOpt){
@@ -304,7 +310,7 @@ skyStep = function(dt){
     if (e.k === 'white' && (e.phase | 0) >= 2 && Math.random() < dt * (e.ditch > 0 ? 14 : 4)) skyBit({ k: 'paper', x: e.x + (Math.random() - 0.5) * e.r * 0.6, y: e.y, vx: (Math.random() - 0.5) * 80 * s, vy: (20 + Math.random() * 60) * s, va: (Math.random() - 0.5) * 6, life: 1.6 + Math.random(), sz: 1 });   /* pages from LAB-1's notes, blowing out */
   });
   for (let i = Sky.dbits.length - 1; i >= 0; i--){ const b = Sky.dbits[i]; b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt + skyScroll() * s * dt * 0.5; b.vx *= 1 - dt * 1.6; b.vy *= 1 - dt * 1.6; b.a += b.va * dt;
-    if (b.t >= b.life){ if (b.k !== 'brass' && Sky.fx.length < 260) Sky.fx.push({ ring: true, x: b.x, y: b.y, R: 8 * s * b.sz, t: 0, life: 0.6, col: '235,250,255', thin: true }); Sky.dbits.splice(i, 1); } }
+    if (b.t >= b.life){ if (b.k !== 'brass' && Sky.fx.length < 260) Sky.fx.push({ ring: true, x: b.x, y: b.y, R: 8 * s * b.sz, t: 0, life: 0.6, col: '235,250,255', thin: true }); if (b.k === 'blade' || b.k === 'frag') skyWreckSplash(b.sz); Sky.dbits.splice(i, 1); } }
   if (Sky.on && !Sky.down && Sky.hull < Sky.max * 0.35 && Math.random() < dt * (Sky.hull < Sky.max * 0.15 ? 14 : 6)){                              /* a hurt helicopter: smoke from the engine, now and then a spark */
     skyBurst(Sky.x - 12 * s, Sky.y + 30 * s, 1, 'rgba(40,36,34,.85)', 40, { smoke: true, life: 1.3, r: 10 });
     if (Math.random() < 0.3) skyBurst(Sky.x - 12 * s, Sky.y + 30 * s, 2, '#FFC870', 90, { life: 0.3, r: 2 });
