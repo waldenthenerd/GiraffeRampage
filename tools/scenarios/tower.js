@@ -159,8 +159,66 @@
     freshSave(); Save.data.chapter14Complete = true; out.togetherList = coChapters().indexOf(15) >= 0;
     coStart('arena', 15); steps(30, 1 / 30); out.together = Co.on && G.chapter === TOWER_CHAPTER && G.tower === true && !!TW.floor && G.buildings.length > 10 && Co.pl[0].x === Co.pl[0].x; coEnd(true);
     }
+    if (QA.part(4)){
+    /* the Dec 9 review's five: a boss that changes phase in the middle of a slam or a takeover still rings the floor for the next one; the Vault's quake and the
+       Scientist's release are rung too; the vents are drawn and nothing comes in on the screen; a creature after an ant goes round the walls to the ant; the
+       Tower's machines and bosses have sounds of their own */
+    function bossAt(type, w){
+      freshSave(); Save.data.chapter14Complete = true; startRun(15, w); steps(3); godMode(); G.waveState = 'idle'; G.spawnQueue = []; G.enemies.length = 0; G.eproj.length = 0; G.markers.length = 0; G.blasts.length = 0; G.beams.length = 0; G.hzones.length = 0;
+      return spawnEnemy(type, P.x + 500, P.y, w);
+    }
+    function owned(e, r){ return G.markers.filter(function(m){ return m.owner === e && m.r === r; }).length; }
+    function run(n){ for (var q = 0; q < n; q++){ GR.step(1 / 30); P.hp = P.maxHp; P.invuln = 1e9; noLevels(); } }
+    var v = bossAt('buffalo', 350);
+    run(1); v.state = 'slamwind'; v.stateT = 0.7; run(3); var slam1 = owned(v, 250);
+    v.hp = v.maxHp * 0.4; run(1); var quakeRing = owned(v, 320), slamGone = owned(v, 250) === 0;
+    run(40); v.state = 'slamwind'; v.stateT = 0.7; run(1);
+    out.vaultSlamRing = slam1 === 1 && slamGone && v.slamMk === true && owned(v, 250) === 1;
+    out.vaultQuakeRing = quakeRing === 1;
+    var c = bossAt('wildfire', 360);
+    run(1); c.state = 'takeover'; c.stateT = 1; run(3); var tk1 = owned(c, 300);
+    c.hp = c.maxHp * 0.5; run(1); var tkGone = owned(c, 300) === 0 && c.state === 'roar';
+    run(60); c.state = 'takeover'; c.stateT = 1; run(1);
+    out.ceoTakeoverRing = tk1 === 1 && tkGone && owned(c, 300) === 1;
+    var sc = bossAt('crocodile', 355); sc.hp = sc.maxHp * 0.4; run(1);
+    out.scientistReleaseRing = sc.state === 'release' && owned(sc, 240) === 1;
+    out.ringDetail = [slam1, quakeRing, tk1, owned(sc, 240)].join(',');
+
+    /* the vents: drawn on the floor; nothing comes in on the screen, even when every vent is in view */
+    freshSave(); Save.data.chapter14Complete = true; startRun(15, 342); steps(5); godMode(); G.waveState = 'idle'; G.spawnQueue = []; G.enemies.length = 0;
+    var fv = TW.floor, vent0 = fv.vents[0], drawn = 0, baseVent = twDrawVent;
+    twDrawVent = function(){ drawn++; return baseVent.apply(this, arguments); };
+    var vp = towerOpenNear(vent0.x + 120, vent0.y + 40); P.x = vp.x; P.y = vp.y; steps(40); P.x = vp.x; P.y = vp.y; steps(2); GR.render(); twDrawVent = baseVent;
+    out.ventsDrawn = drawn > 0;
+    var allV = fv.vents, onV = allV.filter(function(q){ return twOnScreen(q.x, q.y, 110); }), offOk = true, offN = 0;
+    out.ventsOnScreen = onV.length;
+    if (onV.length){ fv.vents = onV; for (var k = 0; k < 40; k++){ var sp = towerSpawnPoint(); offN++; if (!sp || twOnScreen(sp.x, sp.y, 30) || TW.blocked[twCell(sp.x, sp.y)]) offOk = false; } fv.vents = allV; }
+    for (k = 0; k < 40; k++){ sp = towerSpawnPoint(); if (!sp || twOnScreen(sp.x, sp.y, 30)) offOk = false; }
+    out.spawnOffScreen = offOk && onV.length > 0;
+
+    /* a creature after an ant in another room goes round the walls to the ant, not to her */
+    P.x = fv.start.x; P.y = fv.start.y; TW.flowAt = -1; towerFlow();
+    var home = fv.rooms[5], cr = spawnEnemy('grub', home.x + home.w / 2, home.y + home.h / 2, 342), antRoom = null, far = -1;
+    fv.rooms.forEach(function(r){ if (r === home) return; var d = Math.hypot(r.x + r.w / 2 - P.x, r.y + r.h / 2 - P.y); if (d > far && !towerSight(cr.x, cr.y, r.x + r.w / 2, r.y + r.h / 2)){ far = d; antRoom = r; } });
+    var ant = towerOpenNear(antRoom.x + antRoom.w / 2, antRoom.y + antRoom.h / 2), a0 = Math.hypot(ant.x - cr.x, ant.y - cr.y), aBest = a0, inWall = 0;
+    for (k = 0; k < 900; k++){
+      var sv = towerSteer(cr, ant.x, ant.y, 1 / 30), dx = ant.x - cr.x, dy = ant.y - cr.y, dd = Math.hypot(dx, dy) || 1;
+      var ux = sv ? sv[0] : dx / dd, uy = sv ? sv[1] : dy / dd; cr.x += ux * 9; cr.y += uy * 9;
+      if (TW.solid[twCell(cr.x, cr.y)]) inWall++;
+      aBest = Math.min(aBest, Math.hypot(ant.x - cr.x, ant.y - cr.y)); if (aBest < 60) break;
+    }
+    out.chasesAnt = aBest < 80 && inWall === 0 && far > 0;
+    out.chasesAntD = Math.round(a0) + ' -> ' + Math.round(aBest) + ' (in a wall ' + inWall + ', fields ' + TW.fields.length + ')';
+
+    /* the Tower's own sounds */
+    var rat = spawnEnemy('hyena', P.x + 300, P.y, 342), names = ['twBell', 'twPhone', 'twPaper', 'twClang', 'twCoins', 'twGlass', 'twCaster', 'twServo'], soundsOk = true;
+    names.forEach(function(nm){ try { if (typeof SFX[nm] !== 'function') soundsOk = false; else SFX[nm](); } catch (e2){ soundsOk = false; } });
+    out.towerSounds = soundsOk && Mix.variant('boom', { def: { look: 'tw_reception' } }) === 'twBell' && Mix.variant('spit', { def: { look: 'tw_vault' } }) === 'twCoins' &&
+      Mix.variant('whoosh', { def: { look: 'tw_cam' } }) === 'twServo' && Mix.variant('spit', { def: { look: 'tw_scientist' } }) === 'twGlass' &&
+      Mix.variant('boom', rat) === towerBaseVariant('boom', rat) && Mix.variant('zap', { def: { look: 'tw_vault' } }) === 'eZap';
+    }
   } catch (e) { out.err = String(e && e.stack || e); }
-  var need = ['table', 'bossWaves', 'tuneRising', 'cast', 'saveDefault', 'saveSane', 'wardLen', 'wardOpen', 'plans', 'giraffeBlocked', 'shotStops', 'finds', 'kindsOk', 'bossBehaviour', 'floor1', 'spawns', 'liftOpens', 'rideStarts', 'rideDone', 'nextWave', 'bossFloor', 'bossEndsFloor', 'lastFloor', 'endFilm', 'endOffer', 'endVictory', 'rushDef', 'rushLocked', 'rushOpen', 'rushStart', 'rushLanes', 'rushFloor', 'rushHit', 'rushStars', 'rushCoat', 'rushTotals', 'vial', 'vialOnce', 'menuLocked', 'menuOpen', 'arrowEnd', 'dots', 'menuFilm', 'menuStarts', 'runSaved', 'restored', 'xpPays', 'togetherList', 'together', 'bestiary', 'victoryText'];
+  var need = ['vaultSlamRing', 'vaultQuakeRing', 'ceoTakeoverRing', 'scientistReleaseRing', 'ventsDrawn', 'spawnOffScreen', 'chasesAnt', 'towerSounds', 'table', 'bossWaves', 'tuneRising', 'cast', 'saveDefault', 'saveSane', 'wardLen', 'wardOpen', 'plans', 'giraffeBlocked', 'shotStops', 'finds', 'kindsOk', 'bossBehaviour', 'floor1', 'spawns', 'liftOpens', 'rideStarts', 'rideDone', 'nextWave', 'bossFloor', 'bossEndsFloor', 'lastFloor', 'endFilm', 'endOffer', 'endVictory', 'rushDef', 'rushLocked', 'rushOpen', 'rushStart', 'rushLanes', 'rushFloor', 'rushHit', 'rushStars', 'rushCoat', 'rushTotals', 'vial', 'vialOnce', 'menuLocked', 'menuOpen', 'arrowEnd', 'dots', 'menuFilm', 'menuStarts', 'runSaved', 'restored', 'xpPays', 'togetherList', 'together', 'bestiary', 'victoryText'];
   out.failed = QA.need(out, need);
   out.pass = out.errs.length === 0 && !out.err && out.failed.length === 0;
   QA.done(out);

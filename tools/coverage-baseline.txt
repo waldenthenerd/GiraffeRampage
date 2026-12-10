@@ -2269,6 +2269,8 @@ tower on the package|bossEndsFloor:bool
 tower on the package|bossFloor:bool
 tower on the package|bossWaves:bool
 tower on the package|cast:bool
+tower on the package|ceoTakeoverRing:bool
+tower on the package|chasesAnt:bool
 tower on the package|dots:bool
 tower on the package|endFilm:bool
 tower on the package|endOffer:bool
@@ -2309,12 +2311,18 @@ tower on the package|rushStart:bool
 tower on the package|rushTotals:bool
 tower on the package|saveDefault:bool
 tower on the package|saveSane:bool
+tower on the package|scientistReleaseRing:bool
 tower on the package|shotStops:bool
+tower on the package|spawnOffScreen:bool
 tower on the package|spawns:bool
 tower on the package|table:bool
 tower on the package|together:bool
 tower on the package|togetherList:bool
+tower on the package|towerSounds:bool
 tower on the package|tuneRising:bool
+tower on the package|vaultQuakeRing:bool
+tower on the package|vaultSlamRing:bool
+tower on the package|ventsDrawn:bool
 tower on the package|vial:bool
 tower on the package|vialOnce:bool
 tower on the package|victoryText:bool
@@ -2330,6 +2338,8 @@ tower|bossEndsFloor:bool
 tower|bossFloor:bool
 tower|bossWaves:bool
 tower|cast:bool
+tower|ceoTakeoverRing:bool
+tower|chasesAnt:bool
 tower|dots:bool
 tower|endFilm:bool
 tower|endOffer:bool
@@ -2370,12 +2380,18 @@ tower|rushStart:bool
 tower|rushTotals:bool
 tower|saveDefault:bool
 tower|saveSane:bool
+tower|scientistReleaseRing:bool
 tower|shotStops:bool
+tower|spawnOffScreen:bool
 tower|spawns:bool
 tower|table:bool
 tower|together:bool
 tower|togetherList:bool
+tower|towerSounds:bool
 tower|tuneRising:bool
+tower|vaultQuakeRing:bool
+tower|vaultSlamRing:bool
+tower|ventsDrawn:bool
 tower|vial:bool
 tower|vialOnce:bool
 tower|victoryText:bool

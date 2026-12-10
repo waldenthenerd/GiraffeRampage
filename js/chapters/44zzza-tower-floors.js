@@ -19,7 +19,7 @@ function towerNavBuild(f){
     for (let dj = -1; dj <= 1 && !b; dj++) for (let di = -1; di <= 1; di++){ const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= TW_NX || c >= TW_NY || solid[c * TW_NX + a]){ b = 1; break; } }
     blocked[j * TW_NX + i] = b;
   }
-  TW.solid = solid; TW.blocked = blocked; TW.dist = new Uint16Array(N); TW.dist.fill(65535); TW.flowAt = -1; TW.queue = new Int32Array(N);
+  TW.solid = solid; TW.blocked = blocked; TW.dist = new Uint16Array(N); TW.dist.fill(65535); TW.flowAt = -1; TW.queue = new Int32Array(N); TW.fields = [];
 }
 /* put floor n in the world: its walls and furniture become the buildings, the nav maps are made, and the floor's pictures are got ready */
 function towerLoadFloor(n){
@@ -70,17 +70,35 @@ function towerOpenNear(x, y){
   return { x: x, y: y };
 }
 const TW_NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+/* the open cell at a point, or the nearest one round it when the point is up against a wall (-1: none near) */
+function twOpenCell(x, y){
+  const bl = TW.blocked; let ci = clamp(x / TW_NAV | 0, 0, TW_NX - 1), cj = clamp(y / TW_NAV | 0, 0, TW_NY - 1);
+  if (!bl[cj * TW_NX + ci]) return cj * TW_NX + ci;
+  for (let r = 1; r <= 4; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++){ const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= TW_NX || b >= TW_NY || Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; if (!bl[b * TW_NX + a]) return b * TW_NX + a; }
+  return -1;
+}
+/* how many steps every open spot is from something else she has, an ant a creature is after: a few such maps are kept, one per cell, the least lately used made over */
+const TW_FIELDS = 6;
+function twFieldTo(x, y){
+  const src = twOpenCell(x, y); if (src < 0) return null;
+  const fs = TW.fields; let f = null;
+  for (let i = 0; i < fs.length; i++) if (fs[i].src === src){ f = fs[i]; break; }
+  if (!f){
+    if (fs.length < TW_FIELDS){ f = { src: -1, dist: new Uint16Array(TW_NX * TW_NY), used: 0 }; fs.push(f); }
+    else { f = fs[0]; for (let i = 1; i < fs.length; i++) if (fs[i].used < f.used) f = fs[i]; }
+    f.src = src; twFill(f.dist, src);
+  }
+  f.used = G.time; return f.dist;
+}
 /* how many steps every open spot is from her, recomputed whenever she moves to another cell */
 function towerFlow(){
   const bl = TW.blocked; if (!bl) return;
-  let ci = clamp(P.x / TW_NAV | 0, 0, TW_NX - 1), cj = clamp(P.y / TW_NAV | 0, 0, TW_NY - 1);
-  if (bl[cj * TW_NX + ci]){
-    let found = false;
-    for (let r = 1; r <= 4 && !found; r++) for (let dj = -r; dj <= r && !found; dj++) for (let di = -r; di <= r; di++){ const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= TW_NX || b >= TW_NY || Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; if (!bl[b * TW_NX + a]){ ci = a; cj = b; found = true; break; } }
-    if (!found) return;
-  }
-  const src = cj * TW_NX + ci; if (src === TW.flowAt) return; TW.flowAt = src;
-  const dist = TW.dist, q = TW.queue; dist.fill(65535); dist[src] = 0; let h = 0, t = 0; q[t++] = src;
+  const src = twOpenCell(P.x, P.y); if (src < 0) return; if (src === TW.flowAt) return; TW.flowAt = src;
+  twFill(TW.dist, src);
+}
+/* the steps from one cell to every open spot, into dist */
+function twFill(dist, src){
+  const bl = TW.blocked, q = TW.queue; dist.fill(65535); dist[src] = 0; let h = 0, t = 0; q[t++] = src;
   while (h < t){
     const c = q[h++], i = c % TW_NX, j = (c / TW_NX) | 0, dc = dist[c] + 1;
     for (let k = 0; k < 8; k++){
@@ -102,18 +120,19 @@ function towerSteer(e, tx, ty, dt){
   const bl = TW.blocked, dist = TW.dist;
   if (towerSightBlocked(e.x, e.y, tx, ty) === false) return null;                       /* it can see its target: no detour */
   let ci = clamp(e.x / TW_NAV | 0, 0, TW_NX - 1), cj = clamp(e.y / TW_NAV | 0, 0, TW_NY - 1), cur = cj * TW_NX + ci;
-  let tgx = P.x, tgy = P.y;
+  const her = hyp(tx - P.x, ty - P.y) < TW_NAV, fd = her ? dist : twFieldTo(tx, ty); if (!fd) return null;   /* an ant it is after has its own map, so it goes round the walls to the ant, not to her */
+  let tgx = tx, tgy = ty;
   for (let step = 0; step < 3; step++){
-    const i = cur % TW_NX, j = (cur / TW_NX) | 0; let best = -1, bd = dist[cur];
+    const i = cur % TW_NX, j = (cur / TW_NX) | 0; let best = -1, bd = fd[cur];
     for (let k = 0; k < 8; k++){
       const a = i + TW_NB[k][0], b = j + TW_NB[k][1]; if (a < 0 || b < 0 || a >= TW_NX || b >= TW_NY) continue;
-      const m = b * TW_NX + a, dm = dist[m]; if (dm >= bd || dm === 65535) continue;
+      const m = b * TW_NX + a, dm = fd[m]; if (dm >= bd || dm === 65535) continue;
       if (k >= 4 && (bl[j * TW_NX + a] || bl[b * TW_NX + i])) continue;
       bd = dm; best = m;
     }
     if (best < 0) break;
     cur = best; tgx = (cur % TW_NX + 0.5) * TW_NAV; tgy = (((cur / TW_NX) | 0) + 0.5) * TW_NAV;
-    if (dist[cur] === 0){ tgx = P.x; tgy = P.y; break; }
+    if (fd[cur] === 0){ tgx = tx; tgy = ty; break; }
   }
   const dx = tgx - e.x, dy = tgy - e.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1) return null;
@@ -125,12 +144,25 @@ function towerSightBlocked(x1, y1, x2, y2){
   for (let k = 2; k < n; k++){ const x = x1 + dx * k / n, y = y1 + dy * k / n; if (!twIn(x, y) || bl[twCell(x, y)]) return true; }
   return false;
 }
-/* where something new comes in: one of the floor's vents, out of her sight and off the screen */
+/* is a point on the screen, or within m of its edge? */
+function twOnScreen(x, y, m){
+  const hw = G.W / G.zoom / 2 + m, hh = G.H / G.zoom / 2 + m, cx = G.camX === undefined ? P.x : G.camX, cy = G.camY === undefined ? P.y : G.camY;
+  return Math.abs(x - cx) < hw && Math.abs(y - cy) < hh;
+}
+/* where something new comes in: one of the floor's vents, off the screen. When she can see every vent, it comes in off the screen instead, at an open spot
+   she can be walked to, the farthest vent being the last resort */
 function towerSpawnPoint(){
   const f = TW.floor; if (!f || !f.vents.length) return null;
-  const viewR = hyp(G.W / G.zoom, G.H / G.zoom) * 0.5 + 80, far = [];
-  for (let i = 0; i < f.vents.length; i++){ const v = f.vents[i]; if (hyp(v.x - P.x, v.y - P.y) > viewR * 0.9) far.push(v); }
-  const v = far.length ? far[Math.floor(Math.random() * far.length)] : f.vents.slice().sort((a, b) => hyp(b.x - P.x, b.y - P.y) - hyp(a.x - P.x, a.y - P.y))[0];
+  const far = [];
+  for (let i = 0; i < f.vents.length; i++){ const v = f.vents[i]; if (!twOnScreen(v.x, v.y, 110)) far.push(v); }
+  if (far.length){ const v = far[Math.floor(Math.random() * far.length)], p = towerOpenNear(v.x + rand(-50, 50), v.y + rand(-50, 50)); v.puff = G.time; return twOnScreen(p.x, p.y, 40) ? towerOpenNear(v.x, v.y) : p; }
+  const viewR = hyp(G.W / G.zoom, G.H / G.zoom) * 0.5 + 80, dist = TW.dist;
+  for (let k = 0; k < 24 && G.biome === 'tower'; k++){                                    /* the town, the fort and the island keep to their vents */
+    const a = Math.random() * TAU, p = towerOpenNear(P.x + Math.cos(a) * viewR * rand(1.0, 1.3), P.y + Math.sin(a) * viewR * rand(1.0, 1.3));
+    if (twOnScreen(p.x, p.y, 40) || TW.blocked[twCell(p.x, p.y)] || (dist && TW.flowAt >= 0 && dist[twCell(p.x, p.y)] === 65535)) continue;
+    return p;
+  }
+  const v = f.vents.slice().sort((a, b) => hyp(b.x - P.x, b.y - P.y) - hyp(a.x - P.x, a.y - P.y))[0]; v.puff = G.time;
   return towerOpenNear(v.x + rand(-50, 50), v.y + rand(-50, 50));
 }
 
@@ -244,11 +276,22 @@ function drawGroundTower(ctx, cx, cy, vw, vh){
       ctx.strokeStyle = 'rgba(70,78,96,.28)'; ctx.lineWidth = 2; ctx.beginPath(); if (m.w > m.h){ for (let u = m.x + 18; u < m.x + m.w - 8; u += 18){ ctx.moveTo(u, m.y + 6); ctx.lineTo(u, m.y + m.h - 6); } } else { for (let u = m.y + 18; u < m.y + m.h - 8; u += 18){ ctx.moveTo(m.x + 6, u); ctx.lineTo(m.x + m.w - 6, u); } } ctx.stroke(); }                     /* a brushed-steel threshold across the doorway */
   }
   if (f.props) for (let i = 0; i < f.props.length; i++){ const o = f.props[i]; if (o.x < x0 - 40 || o.x > x1 + 40 || o.y < y0 - 40 || o.y > y1 + 40) continue; twDrawProp(ctx, o); }
+  if (f.vents) for (let i = 0; i < f.vents.length; i++){ const v = f.vents[i]; if (v.x < x0 - 60 || v.x > x1 + 60 || v.y < y0 - 60 || v.y > y1 + 60) continue; twDrawVent(ctx, v, t); }
   for (let i = 0; i < f.boxes.length; i++){ const b = f.boxes[i]; if (b.x > x1 || b.x + b.w < x0 || b.y > y1 || b.y + b.h < y0) continue; twDrawBox(ctx, b, f, t); }
   for (let i = 0; i < f.walls.length; i++){ const w = f.walls[i]; if (w.x > x1 || w.x + w.w < x0 || w.y > y1 || w.y + w.h < y0) continue; twDrawWall(ctx, w, f, t, x0, y0, x1, y1); }
   towerDrawLifts(ctx, f, t, x0, y0, x1, y1);
   for (let i = 0; i < f.doors.length; i++){ const d = f.doors[i]; if (d.full || d.x > x1 + 100 || d.x + d.w < x0 - 100 || d.y > y1 + 100 || d.y + d.h < y0 - 100) continue; twDrawDoor(ctx, d, f, t); }
   if (decor){ ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < decor.lamps.length; i++){ const l = decor.lamps[i]; if (l.x + l.r < x0 || l.x - l.r > x1 || l.y + l.r < y0 || l.y - l.r > y1) continue; const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, 'rgba(255,240,200,.07)'); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); } ctx.globalCompositeOperation = 'source-over'; }
+}
+/* a floor vent, where the creatures come in: a steel grate over the dark, its slats lifting and a breath of dust when something has just climbed out */
+function twDrawVent(ctx, v, t){
+  const x = v.x - 40, y = v.y - 26, w = 80, h = 52, up = v.puff !== undefined ? clamp(1 - (t - v.puff) / 0.9, 0, 1) : 0;
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x - 3, y - 2, w + 8, h + 8);
+  ctx.fillStyle = '#5E626C'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8); ctx.fillStyle = '#8A8E98'; ctx.fillRect(x - 4, y - 4, w + 8, 3);
+  ctx.fillStyle = '#111318'; ctx.fillRect(x, y, w, h);
+  for (let k = 0; k < 6; k++){ const sy = y + 4 + k * 8; ctx.fillStyle = '#7A7E88'; ctx.fillRect(x + 3, sy - up * 3, w - 6, 3.4); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x + 3, sy + 3.4, w - 6, 1.6 + up * 2); }
+  ctx.fillStyle = '#A8ACB6'; ctx.fillRect(x + 1, y + 1, 3, 3); ctx.fillRect(x + w - 4, y + 1, 3, 3); ctx.fillRect(x + 1, y + h - 4, 3, 3); ctx.fillRect(x + w - 4, y + h - 4, 3, 3);    /* the screws */
+  if (up > 0){ ctx.fillStyle = 'rgba(200,204,212,' + (0.4 * up).toFixed(3) + ')'; for (let k = 0; k < 5; k++){ const a = k * 1.3 + v.x, r = (1 - up) * 50 + 8; ctx.beginPath(); ctx.arc(v.x + Math.cos(a) * r, v.y + Math.sin(a) * r * 0.7, 10 + (1 - up) * 14, 0, TAU); ctx.fill(); } }
 }
 function twDrawProp(ctx, o){
   ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a); ctx.scale(o.s, o.s);

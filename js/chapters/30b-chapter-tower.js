@@ -100,6 +100,12 @@ function twSpawnNear(e, type, n, rad){
   if (G.enemies.length > 200) return;
   for (let k = 0; k < n; k++){ const a = k * TAU / n + Math.random(), p = towerOpenNear(e.x + Math.cos(a) * rad, e.y + Math.sin(a) * rad); spawnEnemy(type, p.x, p.y, e.waveRef); }
 }
+/* a boss turns to its next phase in the middle of an attack: that attack is dropped, so its warning ring goes and its "ring is down" flag is cleared,
+   or the next slam or takeover would come with no ring on the floor (the rings it put down for a blast that will still go off have no owner and stay) */
+function twPhaseShift(e){
+  e.slamMk = e.tkMk = e.meetMk = e.ringMk = undefined;
+  for (let i = G.markers.length - 1; i >= 0; i--){ const m = G.markers[i]; if (m.owner === e && !m.fn) G.markers.splice(i, 1); }
+}
 const TOWER_AI = {
   t_rat(e, dt, ux, uy, d){                                  /* Scrap Rat: weaves in with the pack, then a snapping lunge */
     const spd = e.spdE; e.stateT -= dt;
@@ -206,7 +212,7 @@ const TOWER_AI = {
   t_reception(e, dt, ux, uy, d){                            /* The Receptionist: a reception desk on spider legs. Memos in fans, a bell that rings the whole room and calls for help, and phone cords that whip across the floor */
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 3 * dt); e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.p2 = false; e.strafe = Math.random() < 0.5 ? 1 : -1; }
-    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.state = 'ring'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#FFE49A', 0.2, 0.3); }
+    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; twPhaseShift(e); e.state = 'ring'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#FFE49A', 0.2, 0.3); }
     const fast = e.p2 ? 0.7 : 1;
     if (e.state === 'idle'){
       const dir = d > 300 ? 1 : d < 190 ? -0.7 : 0.1;
@@ -235,7 +241,7 @@ const TOWER_AI = {
   t_manager(e, dt, ux, uy, d){                              /* The Floor Manager: charges across the room, and slams into the wall if she steps aside. Calls meetings (marked floor, then a blast) and summons Swivel Chargers */
     e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.p2 = false; }
-    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.state = 'meeting'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#A8ACE8', 0.2, 0.3); }
+    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; twPhaseShift(e); e.state = 'meeting'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#A8ACE8', 0.2, 0.3); }
     const fast = e.p2 ? 0.7 : 1;
     if (e.state === 'charge'){
       if (e.dashVX === 0 && e.dashVY === 0){ e.dashVX = Math.cos(e.ang) * 760; e.dashVY = Math.sin(e.ang) * 760; sfx('whoosh', 0.2); }
@@ -267,7 +273,7 @@ const TOWER_AI = {
   t_vault(e, dt, ux, uy, d){                                /* The Vault: a walking strongroom. Slams the floor, rolls a volley of coins out of its open door, and drops safes from above */
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 1.8 * dt); e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.p2 = false; e.open = 0; }
-    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.state = 'quake'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#C8D0E0', 0.2, 0.3); }
+    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; twPhaseShift(e); e.state = 'quake'; e.stateT = 0.9; addMarker(e.x, e.y, 320, 0.9, '#C8D0E0', null, { owner: e }); sfx('boom', 0.2); addShake(10); screenFlash('#C8D0E0', 0.2, 0.3); }
     e.open = (e.state === 'coinwind') ? Math.min(1, e.open + dt * 3) : Math.max(0, e.open - dt * 2);
     const fast = e.p2 ? 0.7 : 1;
     if (e.state === 'idle'){
@@ -298,7 +304,7 @@ const TOWER_AI = {
   t_scientist(e, dt, ux, uy, d){                            /* The Chief Scientist: flasks that burst into green gas, a sprint across the room, and a pen full of the experiment */
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 3 * dt); e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.p2 = false; e.strafe = Math.random() < 0.5 ? 1 : -1; }
-    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.state = 'release'; e.stateT = 0.9; sfx('boom', 0.2); addShake(10); screenFlash('#C8FFA0', 0.2, 0.3); }
+    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; twPhaseShift(e); e.state = 'release'; e.stateT = 0.9; addMarker(e.x, e.y, 240, 0.9, '#B8FF8A', null, { owner: e }); sfx('boom', 0.2); addShake(10); screenFlash('#C8FFA0', 0.2, 0.3); }
     const fast = e.p2 ? 0.7 : 1;
     if (e.state === 'sprint'){
       if (e.dashVX === 0 && e.dashVY === 0){ e.dashVX = Math.cos(e.ang) * 640; e.dashVY = Math.sin(e.ang) * 640; sfx('whoosh', 0.15); }
@@ -327,7 +333,7 @@ const TOWER_AI = {
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 2.6 * dt); e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.phase = 1; e.glow = 0; e.strafe = Math.random() < 0.5 ? 1 : -1; }
     const f = e.hp / e.maxHp, ph = f < 0.25 ? 3 : f < 0.55 ? 2 : 1;
-    if (ph !== e.phase){ e.phase = ph; e.state = 'roar'; e.stateT = 1.1; sfx('boom', 0.25); addShake(14); screenFlash('#FFE49A', 0.25, 0.35); }
+    if (ph !== e.phase){ e.phase = ph; twPhaseShift(e); e.state = 'roar'; e.stateT = 1.1; sfx('boom', 0.25); addShake(14); screenFlash('#FFE49A', 0.25, 0.35); }
     e.glow = e.state === 'idle' ? Math.max(0, e.glow - dt * 2) : Math.min(1, e.glow + dt * 3);
     const rate = ph === 3 ? 0.6 : ph === 2 ? 0.8 : 1;
     if (e.state === 'idle'){
@@ -364,3 +370,39 @@ const TOWER_AI = {
     e.state = 'idle'; e.stateT = 1; return [0, 0];
   }
 };
+
+/* ---------- what the Tower sounds like ---------- */
+/* An enemy's generic sound (spit, whoosh, boom) becomes its own kind's voice in Mix.variant (js/audio/02c-audio-mix.js). In the Tower the machines and the bosses
+   get sounds of their own on top of that, made the same way, out of tones and filtered noise: a desk bell, a phone's trill, paper through a feeder, a steel door,
+   coins, glass, chair casters and a camera's servo. TW_SND says which kind makes which; a kind or a sound not in it keeps the usual voice. */
+Object.assign(SFX, {
+  /* the Receptionist's desk bell: a bright ding with a long ring, and the tap that rang it */
+  twBell(){ const b = this.eventGain; this.burst(0.025, 0.12, 6500, 4000, 1, 0, 'highpass', b); this.tone('sine', 2090, 2085, 1.1, 0.13, 0, 0, b); this.tone('sine', 5230, 5220, 0.55, 0.04, 0, 0, b); this.tone('triangle', 1046, 1045, 0.8, 0.05, 0, 6, b); },
+  /* an old desk phone's trill, over the crack of the cord */
+  twPhone(){ const b = this.abilityGain; this.burst(0.12, 0.1, 1800, 600, 0.9, 0, 'bandpass', b); for (let k = 0; k < 6; k++) this.tone('square', k % 2 ? 1180 : 1420, 0, 0.034, 0.035, k * 0.042, 0, b); },
+  /* sheets snatched through a feeder: three quick rasps */
+  twPaper(){ const b = this.abilityGain; for (let k = 0; k < 3; k++) this.burst(0.035, 0.11, 3600, 2400, 1.4, k * 0.032, 'bandpass', b); this.tone('square', 220, 180, 0.08, 0.025, 0, 0, b); },
+  /* a steel door or a safe hitting the floor: a low thump with a ring of metal over it */
+  twClang(){ const b = this.eventGain; this.tone('sine', 90, 38, 0.45, 0.26, 0, 0, b); this.tone('triangle', 640, 610, 0.7, 0.06, 0, 0, b); this.tone('triangle', 1012, 990, 0.5, 0.035, 0, 0, b); this.burst(0.3, 0.16, 900, 120, 0.7, 0, 'lowpass', b); },
+  /* a spill of coins */
+  twCoins(){ const b = this.abilityGain; for (let k = 0; k < 5; k++){ const f = 2600 + Math.random() * 1800; this.tone('sine', f, f * 0.98, 0.12, 0.035, k * 0.028 + Math.random() * 0.02, 0, b); } },
+  /* a flask: a glass clink and a fizz */
+  twGlass(){ const b = this.abilityGain; this.tone('sine', 3150, 3120, 0.22, 0.05, 0, 0, b); this.tone('sine', 4720, 4700, 0.16, 0.025, 0.005, 0, b); this.burst(0.32, 0.05, 5200, 7500, 0.7, 0.04, 'highpass', b); },
+  /* office-chair casters rattling across the tiles */
+  twCaster(){ const b = this.abilityGain; this.tone('sawtooth', 62, 95, 0.32, 0.1, 0, 0, b); for (let k = 0; k < 5; k++) this.burst(0.03, 0.07, 700, 500, 2, k * 0.05, 'bandpass', b); },
+  /* a camera's servo turning to look */
+  twServo(){ const b = this.abilityGain; this.tone('sawtooth', 520, 1250, 0.2, 0.035, 0, 0, b); this.tone('square', 110, 110, 0.2, 0.02, 0, 0, b); }
+});
+const TW_SND = {
+  tw_reception: { boom: 'twBell', spit: 'twPaper', whoosh: 'twPhone' },
+  tw_manager:   { boom: 'twClang', whoosh: 'twCaster' },
+  tw_vault:     { boom: 'twClang', spit: 'twCoins' },
+  tw_scientist: { spit: 'twGlass' },
+  tw_ceo:       { spit: 'twPaper', whoosh: 'twServo' },
+  tw_safe:      { boom: 'twClang' },
+  tw_copier:    { spit: 'twPaper' },
+  tw_roller:    { whoosh: 'twCaster' },
+  tw_cam:       { whoosh: 'twServo' }
+};
+const towerBaseVariant = Mix.variant;
+Mix.variant = function(name, e){ const s = e && e.def && TW_SND[e.def.look]; return (s && s[name]) || towerBaseVariant.apply(this, arguments); };
