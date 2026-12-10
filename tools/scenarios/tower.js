@@ -198,7 +198,7 @@
 
     /* a creature after an ant in another room goes round the walls to the ant, not to her */
     P.x = fv.start.x; P.y = fv.start.y; TW.flowAt = -1; towerFlow();
-    var home = fv.rooms[5], cr = spawnEnemy('grub', home.x + home.w / 2, home.y + home.h / 2, 342), antRoom = null, far = -1;
+    var home = fv.rooms[5], hp0 = towerOpenNear(home.x + home.w / 2, home.y + home.h / 2), cr = spawnEnemy('grub', hp0.x, hp0.y, 342), antRoom = null, far = -1;
     fv.rooms.forEach(function(r){ if (r === home) return; var d = Math.hypot(r.x + r.w / 2 - P.x, r.y + r.h / 2 - P.y); if (d > far && !towerSight(cr.x, cr.y, r.x + r.w / 2, r.y + r.h / 2)){ far = d; antRoom = r; } });
     var ant = towerOpenNear(antRoom.x + antRoom.w / 2, antRoom.y + antRoom.h / 2), a0 = Math.hypot(ant.x - cr.x, ant.y - cr.y), aBest = a0, inWall = 0;
     for (k = 0; k < 900; k++){
