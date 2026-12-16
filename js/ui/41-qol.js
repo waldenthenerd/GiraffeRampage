@@ -89,6 +89,9 @@ const Pad = {
       if (this.kickHeld){ this.kickHeld = false; Input.touchKick = false; }
       if (st === 'cutscene'){
         if (edge(0) || edge(1) || edge(9)) endCutscene();
+      } else if (st === 'mini' && G.mini && G.mini.phase === 'play'){          /* a minigame: Start pauses and carries on, B while paused stops the run */
+        if (edge(9) && typeof miniPauseToggle === 'function') miniPauseToggle();
+        else if (edge(1) && G.mini.paused && typeof miniEscape === 'function') miniEscape();
       } else if (Nav.overlayOpen()){
         if (st === 'paused' && edge(9)){ resumeGame(); }
         else {

@@ -287,6 +287,9 @@ MINI[11].draw = function(ctx, m, g){
     ctx.restore();
     ctx.save(); ctx.globalAlpha = on ? 0.3 : 0.1; ctx.translate(c.x, c.y + r * 2.3); ctx.scale(1, -0.4); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -r * 1.55 + r); ctx.lineTo(r * 0.7, -r * 0.2 + r); ctx.lineTo(r * 0.5, r * 1.1 + r); ctx.lineTo(-r * 0.5, r * 1.1 + r); ctx.lineTo(-r * 0.7, -r * 0.2 + r); ctx.closePath(); ctx.fill(); ctx.restore();
     miniText(ctx, String(i + 1), c.x, c.y + r * 2.3 + 22 * s, 15 * s, on ? '#FFFFFF' : '#CFC0F0');
+    if (m.selOn && m.sel === i && m.mode === 'input'){                    /* the crystal picked with the arrows or a controller */
+      const ay = c.y + r * 2.3 + 34 * s; ctx.fillStyle = '#FFE9A0'; ctx.beginPath(); ctx.moveTo(c.x, ay); ctx.lineTo(c.x - 9 * s, ay + 11 * s); ctx.lineTo(c.x + 9 * s, ay + 11 * s); ctx.closePath(); ctx.fill();
+    }
   }
   miniText(ctx, m.msg, W / 2, H * 0.2, 26 * s, '#FFFFFF');
   const bw = 22 * s; for (let i = 0; i < m.len; i++){ ctx.fillStyle = i < (m.mode === 'input' ? m.idx : 0) ? '#BFFF9A' : 'rgba(255,255,255,.3)'; ctx.fillRect(W / 2 - m.len * bw / 2 + i * bw + 2, H * 0.2 + 20 * s, bw - 4, 7 * s); }

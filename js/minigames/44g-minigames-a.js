@@ -147,6 +147,7 @@ registerMini({
     for (let r = 0; r < m.rows.length; r++) for (let c = 0; c < 5; c++){
       const pd = m.rows[r][c];
       if (pd.sunk > 0){ pd.sunk -= dt; if (pd.sunk <= 0){ pd.on = true; pd.stand = 0; } }
+      else if (pd.stand > 0 && (r !== m.r || c !== m.c || m.hop < 1)) pd.stand = Math.max(0, pd.stand - dt * 0.5);      /* a pad she has left floats back up, so coming back to it is fair */
     }
     if (m.fall > 0){ m.fall -= dt; if (m.fall <= 0){ m.hop = 1; } return; }
     let dir = null;
