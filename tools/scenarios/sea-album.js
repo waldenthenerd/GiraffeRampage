@@ -22,6 +22,7 @@
     steps(10); key('Escape'); out.escEarly = Sea.on && G.state === 'sail' && !!Sea.sunk && Sea.sunk.t < 2;
     steps(60); key('Escape'); out.escSkips = Sea.on && G.state === 'sail' && !!Sea.sunk && Sea.sunk.t >= 8;
     steps(60); out.towed = !Sea.on && !Sea.sunk && G.state === 'town' && Town.d === 'harbour' && goldInt(Save.data.gold) === 100000 - fee;
+    if (!out.towed) out.towedWhy = { on: Sea.on, sunkT: Sea.sunk && Sea.sunk.t, state: G.state, d: Town.d, gold: goldInt(Save.data.gold), fee: fee, paused: G.paused, sub: G.subScreen };   /* what was left when the tow did not happen */
     var h0 = heard; key('KeyD'); out.keysBack = heard === h0 + 1;
     Save.data.gold = 100000; out.sink2 = sail() && sink(); var fee2 = Sea.sunk ? Sea.sunk.fee : -1;
     seaArrive('isle'); out.arriveSettles = !Sea.on && !Sea.sunk && Town.d === 'harbour' && goldInt(Save.data.gold) === 100000 - fee2;
