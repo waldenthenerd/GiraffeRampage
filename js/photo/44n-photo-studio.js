@@ -4,7 +4,7 @@
 /* ========================= 44n. PHOTO STUDIO ========================= */
 /* PHOTO.items = [{ t:'fx'|'foe', id, ch, x, y, s, f, r }] in picture coordinates (960 x 540). PHOTO.sel is -1 for her, an index into
    items, or -2 for nothing. The picture on screen is drawn with a selection ring; saving and copying draw it again without. */
-const PHOTO = { bg: 0, pose: 0, flip: false, gx: 480, gy: 453.6, gs: 1, moved: false, tab: 'scene', foeCh: 1, items: [], sel: -2, filter: 0, frame: 0, tod: -1, freeze: false };      /* filter, frame, tod (the time of day in half hours, -1 = the backdrop's own light) and freeze: 44zzp-photo-looks.js */
+const PHOTO = { bg: 0, pose: 0, flip: false, gx: 480, gy: 453.6, gs: 1, moved: false, tab: 'scene', foeCh: 1, items: [], sel: -2, filter: 0, frame: 0, tod: -1, freeze: false, clearAsk: false };      /* filter, frame, tod (the time of day in half hours, -1 = the backdrop's own light) and freeze: 44zzp-photo-looks.js */
 const PHOTO_BG = ['Golden savanna', 'Snowfield', 'Night sky', 'Neon city', 'Studio'];
 const PHOTO_POSE = [
   { n: 'Standing', o: {} },
@@ -295,12 +295,26 @@ function photoPick(x, y){
 function photoSelText(){
   const e = document.getElementById('photoSel'); if (!e) return;
   let t = 'Nothing selected. Click or touch something in the picture to select it, and drag it to move it.';
-  if (PHOTO.sel === -1) t = 'Selected: her. Drag to move her.';
+  if (PHOTO.sel === -1) t = 'Selected: her. Drag to move her. She can be made smaller or bigger and turned around; a pose tilts her.';
   else if (PHOTO.items[PHOTO.sel]){
     const it = PHOTO.items[PHOTO.sel];
     t = 'Selected: ' + (it.t === 'fx' ? (PHOTO_FX.filter(function(f){ return f[0] === it.id; })[0] || [0, 'effect'])[1] : bestiaryName(it.ch, it.id).title) + '. Drag to move it.';
   }
   e.textContent = t;
+}
+/* without a mouse or a finger (a controller or the keys reach only buttons): Select next steps through her and every placed thing,
+   and the four arrow buttons move what is selected */
+function photoSelNext(){
+  const n = PHOTO.items.length;
+  PHOTO.sel = PHOTO.sel === -2 ? -1 : (PHOTO.sel + 1 < n ? PHOTO.sel + 1 : -1);
+  photoClearKeep(); SFX.click(); photoDraw();
+}
+function photoNudge(dx, dy){
+  const k = PHOTO.sel, step = 24;
+  if (k === -2){ SFX.deny(); photoMsg('Select something first: press Select next.'); return; }
+  if (k === -1){ PHOTO.gx = clamp(PHOTO.gx + dx * step, 0, 960); PHOTO.gy = clamp(PHOTO.gy + dy * step, 140, 536); PHOTO.moved = true; }
+  else { const it = PHOTO.items[k]; if (!it) return; it.x = clamp(it.x + dx * step, 0, 960); it.y = clamp(it.y + dy * step, 0, 540); }
+  photoClearKeep(); SFX.click(); photoDraw();
 }
 function photoBind(){
   const cv = document.getElementById('photoCv'); if (!cv) return;
@@ -309,7 +323,7 @@ function photoBind(){
   cv.style.touchAction = 'none'; cv.style.cursor = 'grab';
   cv.addEventListener('pointerdown', function(ev){
     const p = at(ev), k = photoPick(p.x, p.y);
-    PHOTO.sel = k;
+    PHOTO.sel = k; photoClearKeep();
     if (k !== -2){
       const b = k === -1 ? { x: PHOTO.gx, y: PHOTO.gy } : PHOTO.items[k];
       drag = { dx: b.x - p.x, dy: b.y - p.y, id: ev.pointerId };
@@ -339,7 +353,25 @@ function photoThumbs(){
   }
   if (G.particles.length > keep) G.particles.length = keep;
 }
+/* the row of buttons that act on what is selected; while PHOTO.clearAsk is set it asks before Remove all, as the album asks before Delete */
+function photoActRow(){
+  if (PHOTO.clearAsk){
+    const n = PHOTO.items.length;
+    return '<span class="sub" style="align-self:center">Remove all ' + n + ' thing' + (n === 1 ? '' : 's') + ' from the picture? This cannot be undone.</span>' +
+      '<button class="pchip" data-a="ward-photo-act-clearyes">Remove all</button><button class="pchip" data-a="ward-photo-act-clearkeep">Keep them</button>';
+  }
+  return '<button class="pchip" data-a="ward-photo-act-smaller">Smaller</button><button class="pchip" data-a="ward-photo-act-bigger">Bigger</button>' +
+    '<button class="pchip" data-a="ward-photo-act-turn">Turn around</button><button class="pchip" data-a="ward-photo-act-rotate">Tilt</button><button class="pchip" data-a="ward-photo-act-tiltback">Tilt back</button>' +
+    '<button class="pchip" data-a="ward-photo-act-delete">Remove</button><button class="pchip" data-a="ward-photo-act-clear">Remove all</button>';
+}
+function photoActShow(focus){
+  const e = document.getElementById('photoAct'); if (!e) return;
+  e.innerHTML = photoActRow();
+  const f = focus && e.querySelector('[data-a="' + focus + '"]'); if (f) try { f.focus({ preventScroll: true }); } catch (err) {}
+}
+function photoClearKeep(){ if (PHOTO.clearAsk){ PHOTO.clearAsk = false; photoActShow(); } }      /* doing anything else answers "keep them" */
 function showPhoto(){
+  PHOTO.clearAsk = false;
   G.state = 'help'; G.attract = true; G.subScreen = 'photo';
   const chips = function(list, cur, pre){ return list.map(function(nm, i){ return '<button class="pchip' + (i === cur ? ' on' : '') + '" data-a="' + pre + i + '">' + nm + '</button>'; }).join(''); };
   const tabs = [['scene', 'Scene and pose'], ['look', 'Look and light'], ['fx', 'Effects'], ['foes', 'Creatures'], ['album', 'Album']].map(function(t){
@@ -357,7 +389,7 @@ function showPhoto(){
       lab('Direction') + '<div class="pchips"><button class="pchip' + (PHOTO.flip ? ' on' : '') + '" data-a="ward-photo-flip">Turn her around</button></div>';
   } else if (PHOTO.tab === 'fx'){
     const chipsOf = function(list){ return '<div class="pchips">' + list.map(function(f){ return '<button class="pchip" data-a="ward-photo-fx-' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>'; };
-    const veh = PHOTO_FX.filter(function(f, i){ return i >= 15 && /^(car|plane|boat)_/.test(f[0]); }), things = PHOTO_FX.filter(function(f, i){ return i >= 15 && !/^(car|plane|boat|st)_/.test(f[0]); }), stickers = PHOTO_FX.filter(function(f){ return /^st_/.test(f[0]); });
+    const veh = PHOTO_FX.filter(function(f, i){ return i >= 15 && /^(car|plane|boat|wheels)_/.test(f[0]); }), things = PHOTO_FX.filter(function(f, i){ return i >= 15 && !/^(car|plane|boat|wheels|st)_/.test(f[0]); }), stickers = PHOTO_FX.filter(function(f){ return /^st_/.test(f[0]); });
     body = '<div class="sub" style="margin:2px 0">Click one to add it to the picture, then drag it where you want it.</div>' +
       lab('Effects') + chipsOf(PHOTO_FX.slice(0, 15)) + (veh.length ? lab('Vehicles') + chipsOf(veh) : '') + (things.length ? lab('Things') + chipsOf(things) : '') + (stickers.length ? lab('Stickers') + chipsOf(stickers) : '');  } else if (PHOTO.tab === 'look'){
     body = typeof photoLookBody === 'function' ? photoLookBody() : '';
@@ -380,10 +412,11 @@ function showPhoto(){
     '<div class="panel slab wide" style="max-width:900px">' +
       '<h2 class="head">Photo</h2>' +
       '<canvas id="photoCv" width="960" height="540" style="display:block;margin:4px auto 8px;max-width:100%;border-radius:10px;background:#222"></canvas>' +
-      '<div class="pchips" id="photoAct">' +
-        '<button class="pchip" data-a="ward-photo-act-smaller">Smaller</button><button class="pchip" data-a="ward-photo-act-bigger">Bigger</button>' +
-        '<button class="pchip" data-a="ward-photo-act-turn">Turn around</button><button class="pchip" data-a="ward-photo-act-rotate">Tilt</button>' +
-        '<button class="pchip" data-a="ward-photo-act-delete">Remove</button><button class="pchip" data-a="ward-photo-act-clear">Remove all</button>' +
+      '<div class="pchips" id="photoAct">' + photoActRow() + '</div>' +
+      '<div class="pchips" id="photoMove">' +
+        '<button class="pchip" data-a="ward-photo-act-next">Select next</button>' +
+        '<button class="pchip" data-a="ward-photo-act-left" aria-label="Move left" title="Move left">◀</button><button class="pchip" data-a="ward-photo-act-up" aria-label="Move up" title="Move up">▲</button>' +
+        '<button class="pchip" data-a="ward-photo-act-down" aria-label="Move down" title="Move down">▼</button><button class="pchip" data-a="ward-photo-act-right" aria-label="Move right" title="Move right">▶</button>' +
       '</div>' +
       '<div class="sub" id="photoSel" style="min-height:20px;margin:2px 0 6px"></div>' +
       '<div class="pchips tabrow">' + tabs + '</div>' +
@@ -401,24 +434,39 @@ function photoBlob(cb){
   out.toBlob(cb, 'image/png');
 }
 function photoAdd(it){
+  photoClearKeep();
   if (PHOTO.items.length >= PHOTO_MAX){ SFX.deny(); photoMsg('That is the most the picture can hold (' + PHOTO_MAX + '). Remove something first.'); return; }
   PHOTO.items.push(it); PHOTO.sel = PHOTO.items.length - 1; SFX.pick(); photoDraw();
 }
 function photoAct(kind){
   const k = PHOTO.sel;
-  if (kind === 'clear'){ PHOTO.items.length = 0; PHOTO.sel = -2; SFX.click(); photoDraw(); return; }
+  if (kind === 'clear'){
+    if (!PHOTO.items.length){ SFX.deny(); photoMsg('There is nothing in the picture to remove.'); return; }
+    PHOTO.clearAsk = true; SFX.click(); photoActShow('ward-photo-act-clearkeep'); return;
+  }
+  if (kind === 'clearyes'){ PHOTO.clearAsk = false; PHOTO.items.length = 0; PHOTO.sel = -2; SFX.click(); photoActShow('ward-photo-act-clear'); photoDraw(); photoMsg('Removed everything. She stays.'); return; }
+  if (kind === 'clearkeep'){ PHOTO.clearAsk = false; SFX.click(); photoActShow('ward-photo-act-clear'); return; }
+  photoClearKeep();
+  if (kind === 'next'){ photoSelNext(); return; }
+  const dir = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[kind];
+  if (dir){ photoNudge(dir[0], dir[1]); return; }
   if (k === -2){ SFX.deny(); photoMsg('Select something in the picture first.'); return; }
   if (k === -1){
     if (kind === 'smaller') PHOTO.gs = Math.max(0.5, PHOTO.gs - 0.12);
     else if (kind === 'bigger') PHOTO.gs = Math.min(1.7, PHOTO.gs + 0.12);
     else if (kind === 'turn') PHOTO.flip = !PHOTO.flip;
-    else { SFX.deny(); return; }
+    else if (kind === 'delete'){ SFX.deny(); photoMsg('She is in every picture, so she cannot be removed. Select something else to remove it.'); return; }
+    else { SFX.deny(); photoMsg('She cannot be tilted. Leaping, Rearing up, Spinning or Dizzy on the Scene and pose tab lean her.'); return; }
   } else {
     const it = PHOTO.items[k]; if (!it) return;
     if (kind === 'smaller') it.s = Math.max(0.3, it.s * 0.85);
     else if (kind === 'bigger') it.s = Math.min(3.2, it.s * 1.18);
     else if (kind === 'turn') it.f = !it.f;
-    else if (kind === 'rotate') it.r = ((it.r || 0) + 0.26) % TAU;
+    else if (kind === 'rotate' || kind === 'tiltback'){
+      let r = (((it.r || 0) + (kind === 'rotate' ? 0.26 : -0.26)) % TAU + TAU) % TAU;
+      if (r < 0.01 || TAU - r < 0.01) r = 0;                                      /* back to straight after as many tilts each way */
+      it.r = r;
+    }
     else if (kind === 'delete'){ PHOTO.items.splice(k, 1); PHOTO.sel = -2; }
   }
   SFX.click(); photoDraw();
@@ -442,7 +490,7 @@ function photoAction(a){
     photoAdd({ t: 'foe', id: type, ch: ch, x: left ? 190 + Math.random() * 90 : 690 + Math.random() * 90, y: PHOTO.gy - def.r * sc * 0.5, s: 1, f: !left, r: 0 });
     return true;
   }
-  m = /^ward-photo-act-(smaller|bigger|turn|rotate|delete|clear)$/.exec(a);
+  m = /^ward-photo-act-(smaller|bigger|turn|rotate|tiltback|delete|clear|clearyes|clearkeep|next|left|right|up|down)$/.exec(a);
   if (m){ photoAct(m[1]); return true; }
   if (a === 'ward-photo-save'){
     photoBlob(function(b){
