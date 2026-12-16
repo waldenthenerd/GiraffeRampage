@@ -1612,6 +1612,66 @@ phone-pass (844x390)|townHudHits
 phone-pass (844x390)|upChips:bool
 phone-pass (844x390)|vw
 phone-pass (844x390)|wheelText:bool
+photo-studio (390x844)|(ran)
+photo-studio (390x844)|albumChanged:bool
+photo-studio (390x844)|albumNoDup:bool
+photo-studio (390x844)|clearAsks:bool
+photo-studio (390x844)|clearDropped:bool
+photo-studio (390x844)|clearEmptySays:bool
+photo-studio (390x844)|clearFocusKeep:bool
+photo-studio (390x844)|clearKeep:bool
+photo-studio (390x844)|clearYes:bool
+photo-studio (390x844)|errs[]
+photo-studio (390x844)|failed[]
+photo-studio (390x844)|friendShared:bool
+photo-studio (390x844)|herRemoveSays:bool
+photo-studio (390x844)|herSelText:bool
+photo-studio (390x844)|herTiltSays:bool
+photo-studio (390x844)|keyMovesHer:bool
+photo-studio (390x844)|keyNextHer:bool
+photo-studio (390x844)|keyNextItem:bool
+photo-studio (390x844)|keyNextWraps:bool
+photo-studio (390x844)|moveNeedsSel:bool
+photo-studio (390x844)|oldOutfitSaid:bool
+photo-studio (390x844)|opened:bool
+photo-studio (390x844)|ownLookBack:bool
+photo-studio (390x844)|ownNotShared:bool
+photo-studio (390x844)|padMovesItem:bool
+photo-studio (390x844)|pass:bool
+photo-studio (390x844)|tiltBackOtherWay:bool
+photo-studio (390x844)|tiltBackRound:bool
+photo-studio (390x844)|tiltBackStraight:bool
+photo-studio (390x844)|wheelsInVehicles:bool
+photo-studio|(ran)
+photo-studio|albumChanged:bool
+photo-studio|albumNoDup:bool
+photo-studio|clearAsks:bool
+photo-studio|clearDropped:bool
+photo-studio|clearEmptySays:bool
+photo-studio|clearFocusKeep:bool
+photo-studio|clearKeep:bool
+photo-studio|clearYes:bool
+photo-studio|errs[]
+photo-studio|failed[]
+photo-studio|friendShared:bool
+photo-studio|herRemoveSays:bool
+photo-studio|herSelText:bool
+photo-studio|herTiltSays:bool
+photo-studio|keyMovesHer:bool
+photo-studio|keyNextHer:bool
+photo-studio|keyNextItem:bool
+photo-studio|keyNextWraps:bool
+photo-studio|moveNeedsSel:bool
+photo-studio|oldOutfitSaid:bool
+photo-studio|opened:bool
+photo-studio|ownLookBack:bool
+photo-studio|ownNotShared:bool
+photo-studio|padMovesItem:bool
+photo-studio|pass:bool
+photo-studio|tiltBackOtherWay:bool
+photo-studio|tiltBackRound:bool
+photo-studio|tiltBackStraight:bool
+photo-studio|wheelsInVehicles:bool
 preview-trail|(ran)
 preview-trail|changedPixels
 preview-trail|failed[]
