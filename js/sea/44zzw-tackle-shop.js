@@ -12,8 +12,8 @@ TOWN_ROOM.tackle = { wall: '#DCE4E0', wains: '#4A6A5A', stripe: 'rgba(60,110,90,
 const TK_STATIONS = {
   rod:  { act: 'tk-rod', list: FISH_RODS, title: 'THE ROD RACK', blurb: 'A longer, springier rod makes the sweet spot on the reeling bar bigger, so a bite is easier to land.',
     says: ['The one everybody starts with.', 'The sweet spot is 15% bigger.', 'The sweet spot is 40% bigger. It hangs behind the counter with a little rope round it.'] },
-  line: { act: 'tk-line', list: FISH_LINES, title: 'THE LINE WALL', blurb: 'Stronger line gives her longer to reel a fish in before it gets away.',
-    says: ['Thin and quick. Gives you 5.5 seconds.', 'Braided: gives you 7.5 seconds.', 'A deep-sea reel: 10 seconds, but it winds a little slower.'] },
+  line: { act: 'tk-line', list: FISH_LINES, title: 'THE LINE WALL', blurb: 'Stronger line strains more slowly in the fight, so she can wind in longer (and ride out a fish\'s pull) before the line goes into the red.',
+    says: ['Thin and quick. It strains fast when she winds or the fish pulls.', 'Braided: strains about a tenth slower in the fight.', 'A deep-sea reel: strains about a fifth slower, and the bite marker moves slower too, so hooking a fish is easier.'] },
   bait: { act: 'tk-bait', list: FISH_BAITS, title: 'THE BAIT TANK', blurb: 'Better bait brings in the uncommon, rare and legendary fish more often. It never runs out.',
     says: ['Just a hook. You get what you get.', 'More uncommon, rare and legendary fish.', 'Glows in the dark water: far more rare and legendary fish.'] }
 };

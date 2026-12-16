@@ -143,12 +143,25 @@
     Fg.fish = FISH.filter(function(f){ return f.id === 'sardine'; })[0]; tick(200); out.padBite = Fg.phase === 'bite';
     Fg.pos = Fg.zone + Fg.w / 2; press(0, true); press(0, false); out.padHooks = Fg.phase === 'fight';
     press(0, true); out.padHolds = Fg.hold === true; press(0, false); out.padReleases = Fg.hold === false;
+    /* a pad that is only plugged in leaves Space (and the Reel button) in charge, and the hint says Space */
+    Input.padUsed = false; key('Space'); Pad.poll(0.03); Pad.poll(0.03); out.padIdleSpaceHolds = Fg.hold === true && !Input.padUsed;
+    var tch = Fg.teach; Fg.teach = true; Fg.ft = 0; Fg.prog = 0.1; Fg.ten = 0.3; Fg.hold = false; fightDraw(); out.padIdleHint = /Space/.test(document.getElementById('fgHint').textContent); Fg.teach = tch; Fg.hold = true;
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', bubbles: true })); Pad.poll(0.03); out.padIdleSpaceLets = Fg.hold === false;
     Fg.phase = 'idle'; clearInterval(Fg.iv); Fg.iv = 0; pier(); press(1, true); press(1, false); out.padBackPier = !Town.panel;
     var hs = fishSpots().filter(function(s){ return s.k === 'hot'; })[0]; sd.own.skiff = 1; sd.sel = 'skiff'; G.state = 'menu'; seaStart('harbour'); GR.step(1 / 60);
     Sea.x = hs.x; Sea.y = hs.y; Sea.v = 0; Sea.thr = 0; Sea.nearDock = ''; GR.step(1 / 60); GR.step(1 / 60);
     press(0, true); press(0, false); out.padSeaOpens = G.state === 'fishing' && Fg.sea === true;
     press(1, true); press(1, false); out.padSeaCloses = G.state === 'sail' && !Fg.sea; Sea.on = false; G.state = 'menu';
     navigator.getGamepads = realPads; Input.padUsed = false; Input.padOn = false;
+    /* no casting at sea with a shark close (the panel stops the sea, so it would bite the moment she closed it); one swimming off does not count */
+    sd.own.skiff = 1; sd.sel = 'skiff'; G.state = 'menu'; seaStart('harbour'); GR.step(1 / 60); Sea.v = 0; Sea.thr = 0; Sea.sharks = [];
+    var okNone = fishSeaOk(); Sea.sharks = [{ x: Sea.x + 150, y: Sea.y, a: Math.PI, st: 'lunge', t: 0, ph: 0, tail: 0 }];
+    var okNear = fishSeaOk(), opensNear = fishSeaOpen(); Sea.sharks[0].st = 'flee'; var okFlee = fishSeaOk(); Sea.sharks[0].st = 'stalk'; Sea.sharks[0].x = Sea.x + 600; var okFar = fishSeaOk();
+    out.sharkBlocksCast = okNone && !okNear && opensNear === false && G.state === 'sail' && okFlee && okFar; Sea.sharks = []; Sea.on = false; G.state = 'menu';
+    /* the tackle shop says what the line does in the fight now, not the old seconds */
+    out.lineSays = TK_STATIONS.line.says.every(function(t){ return !/seconds/.test(t); }) && /strain/.test(TK_STATIONS.line.blurb);
+    /* every chapter played in the waves has its far-off calls (the moon, chapter 8, is silent on purpose), and each plays without throwing */
+    out.farCalls = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].every(function(ch){ if (!MIX_FAR[ch]) return false; try { Mix.far(MIX_FAR[ch]); return true; } catch (e) { return false; } });
 
     /* the Guide has topics for fishing (once she has been to the Harbor), Trophies and Play together */
     var keepFish = townData().fish; townData().fish = {}; delete townData().vis.harbour; var g0 = guideTopicsHTML(); townData().vis.harbour = 1; townData().fish = keepFish; var g1 = guideTopicsHTML();
@@ -158,7 +171,7 @@
     /* 3 sound never throws */
     out.sounds = ['cast', 'splash', 'bite', 'hook', 'reel', 'warn', 'snap', 'lost', 'catch'].every(function(k){ try { fishSound(k, FISH[3]); return true; } catch (e) { return false; } });
   } catch (e) { out.errs.push('threw: ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')); }
-  var need = ['greedyLoses', 'mashEasyOnly', 'carefulWins', 'lengths', 'kitHelps', 'teachOn', 'teachHint', 'teachHot', 'teachOff', 'cleanPays', 'how', 'pulls', 'boot', 'fightHtml', 'bite', 'hooked', 'snaps', 'bite2', 'shakes', 'bite3', 'wins', 'betterLine', 'card', 'cardPaints', 'cardGoes', 'dawn', 'noon', 'night', 'weather', 'condLine', 'waitScaled', 'stormBigger', 'spots', 'wet', 'same', 'newDay', 'inSpot', 'hotCond', 'outSpot', 'pierNoSpot', 'drawsSea', 'chartSeen', 'coinGrows', 'btnLabel', 'mounts', 'mountSig', 'homePaints', 'noMounts', 'autoBtn', 'autoOn', 'recastSet', 'recasts', 'autoOff', 'repeatIgnored', 'lockHolds', 'lockEnds', 'spaceCasts', 'fCasts', 'shopBtn', 'shopGo', 'sounds', 'guideTopics', 'guidePad', 'shopKeeper', 'errandsCount', 'errandsDone', 'countersGrow', 'padCasts', 'padBite', 'padHooks', 'padHolds', 'padReleases', 'padBackPier', 'padSeaOpens', 'padSeaCloses'];
+  var need = ['padIdleSpaceHolds', 'padIdleHint', 'padIdleSpaceLets', 'sharkBlocksCast', 'lineSays', 'farCalls', 'greedyLoses', 'mashEasyOnly', 'carefulWins', 'lengths', 'kitHelps', 'teachOn', 'teachHint', 'teachHot', 'teachOff', 'cleanPays', 'how', 'pulls', 'boot', 'fightHtml', 'bite', 'hooked', 'snaps', 'bite2', 'shakes', 'bite3', 'wins', 'betterLine', 'card', 'cardPaints', 'cardGoes', 'dawn', 'noon', 'night', 'weather', 'condLine', 'waitScaled', 'stormBigger', 'spots', 'wet', 'same', 'newDay', 'inSpot', 'hotCond', 'outSpot', 'pierNoSpot', 'drawsSea', 'chartSeen', 'coinGrows', 'btnLabel', 'mounts', 'mountSig', 'homePaints', 'noMounts', 'autoBtn', 'autoOn', 'recastSet', 'recasts', 'autoOff', 'repeatIgnored', 'lockHolds', 'lockEnds', 'spaceCasts', 'fCasts', 'shopBtn', 'shopGo', 'sounds', 'guideTopics', 'guidePad', 'shopKeeper', 'errandsCount', 'errandsDone', 'countersGrow', 'padCasts', 'padBite', 'padHooks', 'padHolds', 'padReleases', 'padBackPier', 'padSeaOpens', 'padSeaCloses'];
   out.failed = need.filter(function(k){ return out[k] !== true; });
   out.pass = out.errs.length === 0 && out.failed.length === 0;
   QA.done(out);

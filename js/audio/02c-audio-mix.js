@@ -29,7 +29,8 @@ const MIX_ENV = {
 const MIX_FOOT_BIOME = ['savanna', 'snow', 'swamp', 'ocean', 'jungle', 'city', 'space', 'moon', 'venus', 'area51', 'mars'];
 
 /* far-off calls that drift in now and then, per chapter (every 20-45 seconds, quiet, from one side) */
-const MIX_FAR = { 1: 'hyena', 2: 'howl', 3: 'owl', 4: 'whale', 5: 'macaw', 6: 'siren', 7: 'radio', 9: 'quake', 10: 'quake', 11: 'chime', 12: 'radio' };
+const MIX_FAR = { 1: 'hyena', 2: 'howl', 3: 'owl', 4: 'whale', 5: 'macaw', 6: 'siren', 7: 'radio', 9: 'quake', 10: 'quake', 11: 'chime', 12: 'radio',
+  13: 'dust', 14: 'clang', 15: 'rotor', 16: 'bell', 17: 'bugle', 18: 'gull' };   /* Mars, a dome, the tower, the town street, the fort, the island */
 
 const Mix = {
   built: false, on: false, musicSent: false, h: null, k: null, rs: 0.5, fv: 1, lr: 0, lastStep: 0, walkSeen: 0,
@@ -173,6 +174,12 @@ const Mix = {
         case 'radio': for (let i = 0; i < 3; i++) T('square', 1200, 1200, 0.04, 0.02, i * 0.16); break;
         case 'quake': SFX.burst(1.8, 0.14, 160, 40, 0.5, 0, 'lowpass', B); break;
         case 'chime': [880, 1320, 1760].forEach(function(f, i){ T('sine', f, f, 0.9, 0.025, i * 0.12); }); break;
+        case 'dust':  SFX.burst(1.6, 0.05, 900, 300, 0.7, 0, 'bandpass', B); T('sine', 90, 70, 1.4, 0.03, 0.2); break;        /* a dust devil passing */
+        case 'clang': T('triangle', 210, 205, 1.2, 0.04, 0); T('sine', 630, 610, 0.9, 0.02, 0); T('triangle', 205, 200, 0.9, 0.025, 0.45); break;   /* a pipe struck down the hall */
+        case 'rotor': for (let i = 0; i < 10; i++) SFX.burst(0.06, 0.04, 220, 120, 0.8, i * 0.11, 'lowpass', B); break;   /* a helicopter going past */
+        case 'bell':  T('sine', 392, 392, 1.6, 0.04, 0); T('sine', 784, 784, 1.1, 0.015, 0); T('sine', 392, 392, 1.4, 0.03, 1.3); break;   /* a church bell */
+        case 'bugle': [392, 523, 659, 784].forEach(function(f, i){ T('square', f, f, i === 3 ? 0.5 : 0.18, 0.015, i * 0.22); }); break;
+        case 'gull':  T('sawtooth', 1300, 900, 0.22, 0.02, 0); T('sawtooth', 1250, 850, 0.18, 0.02, 0.3); T('sawtooth', 1200, 800, 0.26, 0.018, 0.55); break;
       }
     } finally { SFX.pos = null; }
   },
