@@ -21,7 +21,7 @@
    PHOTO.look holds a shared look (null = her own, live). The album (Save.data.album) keeps up to 48 codes with the time they were saved.
    The packing numbers (a code's length against plain JSON, and the album's total) are for whoever works on the game: they show only with
    the testing panel loaded (photoShowStats), which the website never has. */
-PHOTO.look = null; PHOTO.code = ''; PHOTO.delAsk = -1;
+PHOTO.look = null; PHOTO.lookFrom = ''; PHOTO.code = ''; PHOTO.delAsk = -1;      /* lookFrom: 'album' or 'code', where PHOTO.look came from */
 const PHOTO_ALBUM_MAX = 48;
 const PHOTO_THUMBS = {};                                                  /* code -> small canvas, kept for the visit */
 
@@ -254,10 +254,16 @@ function photoAlbumPaint(){
   };
   step();
 }
-function photoApply(res, srcText){
+function photoLookSame(L){                                                  /* is this look the one she wears now? */
+  const o = outfitNow();
+  return !!L && ['s', 'p', 't', 'g', 'hat', 'boot', 'hc', 'bc'].every(function(k){ return (L[k] || 0) === (o[k] || 0); });
+}
+function photoApply(res, srcText, from){
   const s = res.state;
   PHOTO.bg = s.bg; PHOTO.pose = s.pose; PHOTO.flip = s.flip; PHOTO.gx = s.gx; PHOTO.gy = s.gy; PHOTO.gs = s.gs; PHOTO.moved = true;
   PHOTO.items = s.items; PHOTO.sel = -2; PHOTO.look = s.look; PHOTO.code = srcText; PHOTO.filter = s.filter | 0; PHOTO.frame = s.frame | 0; PHOTO.tod = s.tod === undefined ? -1 : s.tod; PHOTO.freeze = !!s.freeze;
+  if (photoLookSame(PHOTO.look)) PHOTO.look = null;                           /* her own outfit stays her own (and follows the wardrobe) */
+  PHOTO.lookFrom = PHOTO.look ? (from || 'code') : '';
 }
 
 /* ---- the buttons on the photo screen ---- */
@@ -272,8 +278,8 @@ function photoApply(res, srcText){
         '<textarea id="photoCode" rows="2" spellcheck="false" placeholder="Photo code" aria-label="Photo code"></textarea>' +
         (photoShowStats() ? '<div class="sub" id="photoStats" style="margin:2px 0;font-size:12px;min-height:16px"></div>' : '') +
         '<div class="pchips"><button class="pchip" data-a="ward-photo-getcode">Get code</button><button class="pchip" data-a="ward-photo-opencode">Open</button>' +
-          (PHOTO.look ? '<button class="pchip" data-a="ward-photo-ownlook">Use my own colors and outfit</button>' : '') + '</div>' +
-        (PHOTO.look ? '<div class="sub" style="margin:2px 0;font-size:12px">Showing the outfit from the shared photo.</div>' : '') +
+          (PHOTO.look ? '<button class="pchip" data-a="ward-photo-ownlook">' + (PHOTO.lookFrom === 'album' ? 'Use her outfit from now' : 'Use my own colors and outfit') + '</button>' : '') + '</div>' +
+        (PHOTO.look ? '<div class="sub" style="margin:2px 0;font-size:12px">' + (PHOTO.lookFrom === 'album' ? 'Showing the outfit she wore when this photo was saved.' : 'Showing the outfit from the shared photo.') + '</div>' : '') +
       '</div>');
     const ta = document.getElementById('photoCode');
     if (ta){ ta.value = PHOTO.code || ''; ta.addEventListener('input', function(){ PHOTO.code = ta.value; }); ['keydown', 'keyup'].forEach(function(ev){ ta.addEventListener(ev, function(e){ e.stopPropagation(); }); }); }
@@ -294,17 +300,19 @@ function photoApply(res, srcText){
     if (a === 'ward-photo-opencode'){
       const ta = document.getElementById('photoCode'), src = ta ? ta.value : PHOTO.code, res = photoFromCode(src);
       if (!res.ok){ SFX.deny(); photoMsg(res.why); return true; }
-      photoApply(res, src); SFX.pick(); showPhoto();
+      photoApply(res, src, 'code'); SFX.pick(); showPhoto();
       const st = document.getElementById('photoStats'); if (st) st.textContent = photoSizeNote(src.replace(/\s+/g, ''), res.data);
       if (res.left.length) photoLockedPopup(res.left);
       else photoMsg('Photo opened. Move anything you like, then share your version.');
       return true;
     }
-    if (a === 'ward-photo-ownlook'){ PHOTO.look = null; SFX.click(); showPhoto(); return true; }
+    if (a === 'ward-photo-ownlook'){ PHOTO.look = null; PHOTO.lookFrom = ''; SFX.click(); showPhoto(); return true; }
     if (a === 'ward-photo-albsave'){
       const al = photoAlbum();
       if (al.length >= PHOTO_ALBUM_MAX){ SFX.deny(); photoMsg('The album is full (' + PHOTO_ALBUM_MAX + '). Delete a photo to make room.'); return true; }
-      al.push({ c: photoToCode(), t: Date.now() }); Save.write(); SFX.buy(); PHOTO.tab = 'album'; PHOTO.delAsk = -1; showPhoto();
+      const code = photoToCode();
+      if (al.some(function(e){ return e.c === code; })){ SFX.deny(); photoMsg('This photo is already in the album. Change something to keep another one.'); return true; }
+      al.push({ c: code, t: Date.now() }); Save.write(); SFX.buy(); PHOTO.tab = 'album'; PHOTO.delAsk = -1; showPhoto();
       photoMsg('Saved to the album (' + al.length + ' of ' + PHOTO_ALBUM_MAX + ').');
       return true;
     }
@@ -312,7 +320,7 @@ function photoApply(res, srcText){
     if (m){
       const e = photoAlbum()[+m[1]], res = e ? photoFromCode(e.c) : null;
       if (!res || !res.ok){ SFX.deny(); photoMsg('That photo could not be opened.'); return true; }
-      photoApply(res, e.c); PHOTO.tab = 'scene'; SFX.pick(); showPhoto();
+      photoApply(res, e.c, 'album'); PHOTO.tab = 'scene'; SFX.pick(); showPhoto();
       if (res.left.length) photoLockedPopup(res.left); else photoMsg('Opened from the album.');
       return true;
     }
