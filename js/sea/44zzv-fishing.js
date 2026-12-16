@@ -261,7 +261,7 @@ function showFishBook(){
 }
 
 /* ---- from a boat ---- */
-function fishSeaOk(){ return Sea.on && G.state === 'sail' && !Sea.sunk && boatOwned() && Math.abs(Sea.v) < 36; }
+function fishSeaOk(){ return Sea.on && G.state === 'sail' && !Sea.sunk && boatOwned() && Math.abs(Sea.v) < 36 && !(typeof seaSharkNear === 'function' && seaSharkNear()); }
 function fishSeaOpen(){
   if (!fishSeaOk()){ try { SFX.deny(); } catch (e) {} return false; }
   const cb = document.getElementById('castBtn'); if (cb){ cb.style.display = 'none'; cb._on = false; }

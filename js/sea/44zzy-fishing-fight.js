@@ -178,7 +178,7 @@ function fightTick(dt){
   const rel = function(){ if (Fg.hold) Fg.hold = false; };
   document.addEventListener('pointerup', rel, true); document.addEventListener('pointercancel', rel, true); window.addEventListener('blur', rel);
   window.addEventListener('keydown', function(e){
-    if ((e.code === 'Space' || e.code === 'Enter') && Fg.phase === 'fight'){ e.preventDefault(); e.stopPropagation(); Fg.hold = true; }
+    if ((e.code === 'Space' || e.code === 'Enter') && Fg.phase === 'fight'){ e.preventDefault(); e.stopPropagation(); Fg.hold = true; Input.padUsed = false; }   /* the hints go back to the keyboard's words */
     else if (!e.repeat && Fg.clock >= (Fg.castLock || 0) && (e.code === 'Space' || e.code === 'Enter' || e.code === keyOf('cast')) && Fg.phase === 'idle' && document.getElementById('fishCast') && document.getElementById('fishCast').style.display !== 'none' && (document.activeElement === document.body || document.activeElement === document.getElementById('fishCast'))){
       if (G.state === 'fishing' || (G.state === 'town' && Town.panel)){ e.preventDefault(); e.stopPropagation(); fishCast(); }
     }
@@ -277,7 +277,7 @@ function fishMounts(){
 
 /* ---- a controller: A (or a trigger) casts, hooks and, held, winds in; B closes (js/ui/41-qol.js); at sea A or X casts when the boat is still ---- */
 (function(){
-  const pp = Pad.poll; let pv = { A: false, X: false };
+  const pp = Pad.poll; let pv = { A: false, X: false }, padHold = false;   /* padHold: the pad, not Space or the Reel button, is winding */
   const pad = function(){ const g = navigator.getGamepads ? navigator.getGamepads() : []; for (let i = 0; i < g.length; i++) if (g[i] && g[i].connected) return g[i]; return null; };
   Pad.poll = function(dt){
     const g = pad(), b = function(i){ const x = g && g.buttons[i]; return !!(x && (x.pressed || x.value > 0.5)); };
@@ -285,8 +285,12 @@ function fishMounts(){
     pv = { A: A, X: X };
     const panel = g && document.getElementById('fishCast') && (G.state === 'fishing' || (G.state === 'town' && Town.panel));
     if (panel){
-      Input.padUsed = true; Input.padOn = true;
-      if (Fg.phase === 'fight'){ Fg.hold = A; return; }
+      Input.padOn = true; if (A || X || g.buttons.some(function(x){ return x.pressed; })) Input.padUsed = true;   /* a pad only plugged in is not in use */
+      if (Fg.phase === 'fight'){                                             /* the pad winds only while A is down, and lets go only of its own hold */
+        if (A){ Fg.hold = true; padHold = true; } else if (padHold){ Fg.hold = false; padHold = false; }
+        return;
+      }
+      padHold = false;
       if (edgeA){
         if (Fg.phase === 'bite') fishReel();
         else if (Fg.phase === 'idle' && Fg.clock >= (Fg.castLock || 0)) fishCast();

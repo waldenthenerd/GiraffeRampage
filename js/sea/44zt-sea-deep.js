@@ -14,6 +14,9 @@
    the scene is still running (seaArrive) finishes it the same way, fee and all, and the scene's own keys only listen while she is at sea.
    Hooks: updateSea, seaDrawFeatures, seaDrawBoat, renderSea, seaMapColour, seaStart, seaLeave, seaArrive (all wrapped).
    ============================================================================================================================= */
+/* a shark close enough to lunge soon (not one swimming off): no casting then, since the fishing panel stops the sea and the shark would bite the
+   moment she closed it (fishSeaOk, js/sea/44zzv-fishing.js) */
+function seaSharkNear(){ return !!(Sea.sharks && Sea.sharks.some(function(s){ return s.st !== 'flee' && Math.hypot(s.x - Sea.x, s.y - Sea.y) < 320; })); }
 (function(){
   const DEEP = 0.4;
   Sea.sharks = []; Sea.deepT = 0; Sea.sunk = null; Sea.deepWarn = 0; Sea.bites = 0;
