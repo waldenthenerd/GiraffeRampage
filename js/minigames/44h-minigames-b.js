@@ -37,8 +37,8 @@ registerMini({
 registerMini({
   ch: 8, id: 'bounce', name: 'Low-Gravity Bounce', unit: 'moon rocks', dur: 36, goal: 22,
   blurb: 'One-sixth gravity, and nothing to do but bounce.\nBounce into the glowing moon rocks, and keep clear of the falling meteors.',
-  hint: 'Move with A and D or the left and right arrows, or hold the mouse button toward the pointer.\nHold Space or W as you land for a much bigger bounce.',
-  touchHint: 'Hold your finger on one side to drift that way.\nTap and hold as you land for a much bigger bounce.',
+  hint: 'Move with A and D or the left and right arrows, or hold the mouse button toward the pointer.\nPress Space or W just before you land for a much bigger bounce.',
+  touchHint: 'Hold your finger on one side to drift that way.\nTap again just before you land for a much bigger bounce.',
   init: function(m, g){
     m.p = { x: g.W / 2, y: g.H * 0.82, vy: -300 * g.s, face: 1, stun: 0, ph: 0 };
     m.rocks = []; m.met = []; m.nr = 0.3; m.nm = 2; m.lives = 3; m.inv = 0; m.stars = miniBackdropSeed(50, g.W, g.H * 0.8); m.big = 0;
@@ -54,7 +54,8 @@ registerMini({
     }
     p.vy += 520 * s * dt; p.y += p.vy * dt;
     if (p.y >= gy){
-      p.y = gy; const big = (m.in.jump || miniJumpBuffered(m, 0.15)) && p.stun <= 0;       /* a press just before landing counts too */
+      p.y = gy; const big = miniJumpBuffered(m, 0.25) && p.stun <= 0;                 /* only a press made just before landing counts: holding the key down does not */
+      if (big) miniJumpUse(m);
       p.vy = -(big ? 745 : 600) * s; m.big = big ? 0.5 : 0;
       SFX.splash(); if (big) SFX.whoosh();
       miniRing(m, p.x, gy + 38 * s, 'rgba(235,235,245,.85)', (big ? 90 : 56) * s, 0.5, 0.2);
@@ -180,13 +181,13 @@ const ECHO_COL = ['#FF6A8A', '#FFB84A', '#7FE06A', '#4AC8FF', '#B58CFF'], ECHO_H
 registerMini({
   ch: 11, id: 'echo', name: 'Echo Crystals', unit: 'long', goal: 7, dur: 0,
   blurb: 'The crystals that grew over the savannah sing back.\nWatch the order they light up, then play it back. Each round adds one more.',
-  hint: 'Click a crystal, or press the number keys 1 to 5 from left to right.\nThree mistakes and the song ends.',
+  hint: 'Click a crystal, press the number keys 1 to 5 from left to right, or pick one with the arrows and press Space.\nThree mistakes and the song ends.',
   touchHint: 'Tap the crystals in the same order they lit up.\nThree mistakes and the song ends.',
   goalText: 'Goal: play back an echo seven notes long',
   hudText: function(m){ return 'Longest echo: ' + m.score; },
   init: function(m, g){
     m.seq = []; for (let i = 0; i < 12; i++){ let v; do { v = randi(0, 4); } while (i >= 2 && v === m.seq[i - 1] && v === m.seq[i - 2]); m.seq.push(v); }
-    m.len = 3; m.mode = 'wait'; m.idx = 0; m.tm = 0.8; m.lit = -1; m.litT = 0; m.lives = 3; m.msg = 'Listen\u2026';
+    m.len = 3; m.mode = 'wait'; m.idx = 0; m.tm = 0.8; m.lit = -1; m.litT = 0; m.lives = 3; m.msg = 'Listen\u2026'; m.sel = 2; m.selOn = false;
   },
   update: function(m, dt, g){
     const light = function(i){ m.lit = i; m.litT = 0.42; SFX.tone('triangle', ECHO_HZ[i], ECHO_HZ[i], 0.42, 0.2, 0, 0, SFX.eventGain); };
@@ -200,18 +201,19 @@ registerMini({
       }
     } else if (m.mode === 'input'){
       let hit = -1;
+      if (m.in.pL || m.in.pR){ m.sel = clamp(m.sel + (m.in.pR ? 1 : -1), 0, 4); m.selOn = true; SFX.tone('triangle', ECHO_HZ[m.sel] * 2, ECHO_HZ[m.sel] * 2, 0.05, 0.04, 0, 0, SFX.eventGain); }       /* the arrows or a controller pick a crystal, Space or A plays it */
       if (m.in.digit >= 1 && m.in.digit <= 5) hit = m.in.digit - 1;
       else if (m.in.pClick){
         const pos = echoPos(g);
         for (let i = 0; i < 5; i++) if (Math.hypot(pos[i].x - m.in.px, pos[i].y - m.in.py) < 56 * g.s) hit = i;
-      }
+      } else if (m.in.pAct && !m.in.ptr){ hit = m.sel; m.selOn = true; }
       if (hit >= 0){
-        light(hit);
+        m.sel = hit; light(hit);
         if (hit === m.seq[m.idx]){
           m.idx++;
           if (m.idx >= m.len){
             m.score = m.len; SFX.level(); miniPop(m, g.W / 2, g.H * 0.3, 'Echo ' + m.len + '!', '#BFFF9A');
-            if (m.len >= 9){ m.over = true; return; }
+            if (m.len >= m.seq.length - 1){ m.over = true; return; }                  /* the song is 11 notes at most, the third star's mark */
             m.len++; m.mode = 'wait'; m.tm = 1.1; m.msg = 'Listen\u2026';
           }
         } else {
@@ -253,6 +255,7 @@ registerMini({
   goalText: 'Goal: connect the power from the left edge to the reactor on the right, within 60 seconds',
   win: function(m){ return m.solved; },
   hudText: function(m){ return m.score + ' tiles powered'; },
+  resultText: function(m){ return m.solved ? 'the power reached the reactor' : 'the power did not reach the reactor'; },     /* the result card: the tile count is not the goal */
   init: function(m, g){
     m.cols = 6; m.rows = 4; m.tiles = []; m.cur = { c: 0, r: 0 };
     for (let r = 0; r < m.rows; r++){ m.tiles.push([]); for (let c = 0; c < m.cols; c++) m.tiles[r].push(0); }

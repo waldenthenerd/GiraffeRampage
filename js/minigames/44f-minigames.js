@@ -533,8 +533,9 @@ function miniReadInput(m){
   const u = any(['ArrowUp', 'KeyW', keyOf('up')]), d = any(['ArrowDown', 'KeyS', keyOf('down')]);
   const act = !!(k.Space || k.Enter || k.NumpadEnter || Input.padBtn || Input.mdown);
   const edge = function(name, v){ const e = v && !_miniPrev[name]; _miniPrev[name] = v; return e; };
+  const pon = !!Input.padOn, px = pon ? Input.padX || 0 : 0, py = pon ? Input.padY || 0 : 0;      /* a stick or d-pad pushed past halfway counts as a press too (the held keys stay keys, miniSteer adds the stick itself) */
   I.l = l; I.r = r; I.u = u; I.d = d; I.act = act;
-  I.pL = edge('l', l); I.pR = edge('r', r); I.pU = edge('u', u); I.pD = edge('d', d); I.pAct = edge('act', act);
+  I.pL = edge('l', l || px < -0.5); I.pR = edge('r', r || px > 0.5); I.pU = edge('u', u || py < -0.5); I.pD = edge('d', d || py > 0.5); I.pAct = edge('act', act);
   I.jump = act || u; I.pJump = edge('jump', I.jump);
   I.px = Input.sx; I.py = Input.sy; I.ptr = !!Input.mdown;
   I.pClick = edge('ptr', I.ptr);
@@ -571,6 +572,10 @@ function updateMini(dt){
   if (!m) return;
   if (dt > 0.05) dt = 0.05;
   miniReadInput(m);
+  if (m.paused){                                                              /* paused: Space, a click, a tap or the pad's A carries on (Esc or B stops the run) */
+    if (m.in.pAct || m.in.pClick) m.paused = false;
+    return;
+  }
   if (m.in.pJump) m.jumpAt = m.time;                                          /* remembered for a moment, so a press just before landing still counts */
   for (let i = m.pops.length - 1; i >= 0; i--){ m.pops[i].t += dt; if (m.pops[i].t > 0.9) m.pops.splice(i, 1); }
   miniFxUpdate(m, dt);
@@ -621,6 +626,7 @@ function renderMini(ctx){
   }
   if (m.phase === 'intro') miniIntro(ctx, m, g);
   if (typeof miniRewardsDraw === 'function') miniRewardsDraw(ctx, m, g);                  /* stars, best score, edge flash, the celebration (44k) */
+  if (m.paused && m.phase === 'play') miniPauseDraw(ctx, m, g);
 }
 /* ---- the how-to-play card: the keys to press (the keys she has bound, plus the arrows), and what the mouse or a finger does ---- */
 const MINI_CTL = {
@@ -631,10 +637,10 @@ const MINI_CTL = {
   5: { keys: [[['Space', 'up'], 'Hold to grab a vine, let go to fly']], ptr: 'Hold the mouse button or a finger down to grab a vine; let go to fly.' },
   6: { keys: [[['Space', 'up'], 'Jump (hold for higher)']], ptr: 'Click or tap to jump; hold for a higher jump.' },
   7: { keys: [['move', 'Fly the ship']], ptr: 'Hold the mouse button or a finger down: the ship follows it.' },
-  8: { keys: [[['left', 'right'], 'Drift left or right'], [['Space', 'up'], 'Hold as you land: a much bigger bounce']], ptr: 'Hold on the left or right to drift that way; keep holding as you land for a big bounce.' },
+  8: { keys: [[['left', 'right'], 'Drift left or right'], [['Space', 'up'], 'Press just before you land: a much bigger bounce']], ptr: 'Hold on the left or right to drift that way; tap just before you land for a big bounce.' },
   9: { keys: [['move', 'Walk']], ptr: 'Hold the mouse button or a finger down: she walks toward it.' },
   10: { keys: [['move', 'Walk and ride the stones']], ptr: 'Hold the mouse button or a finger down: she walks toward it.' },
-  11: { keys: [[['1', '2', '3', '4', '5'], 'Play back the crystals, left to right']], ptr: 'Click or tap the crystals in the order they lit up.' },
+  11: { keys: [[['1', '2', '3', '4', '5'], 'Play back the crystals, left to right'], [['left', 'right'], 'Pick a crystal'], [['Space'], 'Play the picked crystal']], ptr: 'Click or tap the crystals in the order they lit up.' },
   12: { keys: [[['up', 'left', 'down', 'right'], 'Move the highlight'], [['Space'], 'Turn the tile']], ptr: 'Click or tap a tile to turn it.' },
   13: { keys: [['move', 'Steer']], ptr: 'Hold the mouse button or a finger down: she runs toward it.' }
 };
@@ -694,7 +700,7 @@ function miniIntro(ctx, m, g){
   if (tip){ miniText(ctx, tip, W / 2, y, 14 * s, '#E8D8B0', 'center', false); y += ls; }
   miniText(ctx, def.goalText ? def.goalText : 'Goal: ' + m.goal + ' ' + (def.unit || '') + (def.dur ? ' in ' + def.dur + ' seconds' : ''), W / 2, y, 15 * s, '#BFFF9A', 'center', false); y += ls * 1.5;
   miniText(ctx, 'Press Space, click or tap to begin  \u00b7  Esc to skip', W / 2, y, 16 * s, '#FFD84D');
-}/* Esc: before it has begun this simply declines (and gives the cooldown back); once it has begun it ends it as a loss, with no wheel */
+}/* Esc: before it has begun this simply declines (and gives the cooldown back); once it has begun the first press pauses it, and a second one ends it as a loss, with no wheel */
 function miniEscape(){
   const m = G.mini; if (!m || m.phase === 'done') return;
   if (m.phase === 'cele'){ miniCeleDone(m); return; }
@@ -702,7 +708,20 @@ function miniEscape(){
     const md = miniData(); md.last = m.prevLast; md.plays = Math.max(0, md.plays - 1); Save.write();
     miniFinish(); return;
   }
+  if (m.phase === 'play' && !m.paused){ miniPause(); return; }
   endMini(true);
+}
+/* pause a minigame being played (Esc, the pad's Start, or the window losing focus); the clock stops until she carries on */
+function miniPause(){ const m = G.mini; if (m && m.phase === 'play' && !m.paused){ m.paused = true; Input.mdown = false; } }
+function miniPauseToggle(){ const m = G.mini; if (!m || m.phase !== 'play') return; if (m.paused) m.paused = false; else miniPause(); }
+window.addEventListener('blur', function(){ if (G.state === 'mini' && Settings.autoPause) miniPause(); });
+document.addEventListener('visibilitychange', function(){ if (document.hidden && G.state === 'mini' && Settings.autoPause) miniPause(); });
+function miniPauseDraw(ctx, m, g){
+  const W = g.W, H = g.H, s = Math.max(g.s, 0.8), touch = !!Input.hasTouch;
+  ctx.fillStyle = 'rgba(10,7,5,.72)'; ctx.fillRect(0, 0, W, H);
+  miniText(ctx, 'Paused', W / 2, H * 0.44, 40 * s, '#FFE9A0');
+  miniText(ctx, touch ? 'Tap to carry on' : 'Space or click to carry on  \u00b7  Esc to stop the run', W / 2, H * 0.44 + 44 * s, 16 * s, '#FFFFFF', 'center', false);
+  if (Input.padOn) miniText(ctx, 'Controller: A or Start to carry on  \u00b7  B to stop the run', W / 2, H * 0.44 + 74 * s, 14 * s, '#C9B890', 'center', false);
 }
 function endMini(abandon){
   const m = G.mini; if (!m || m.phase === 'done' || m.phase === 'cele') return;
@@ -780,8 +799,8 @@ function showMiniResult(){
   setOverlay(
     '<div class="panel slab" style="max-width:480px">' +
       '<h2 class="head">' + (m.abandon ? 'Stopped early' : m.won ? 'Well done!' : (def.loseText || 'Not this time')) + '</h2>' + starLine + (m.prize && typeof tipOnce === 'function' ? tipOnce('result', 'The wheel gives a hat, boots or a rare hat. A duplicate pays gems instead. Everything you win can be worn from the Wardrobe or the Collection, and hats and boots can be recoloured there.') : '') +
-      '<p class="sub">' + def.name + ': <b>' + (def.hudText ? def.hudText(m) : m.score + ' ' + (def.unit || '')) + '</b>' +
-        (m.abandon || m.won || !(m.goal > 0) ? '' : ' (goal ' + m.goal + ')') + '. ' +
+      '<p class="sub">' + def.name + ': <b>' + (def.resultText ? def.resultText(m) : def.hudText ? def.hudText(m) : m.score + ' ' + (def.unit || '')) + '</b>' +
+        (m.abandon || m.won || !(m.goal > 0) || def.resultText ? '' : ' (goal ' + m.goal + ')') + '. ' +
         (m.newBest ? 'A new best score' + (m.prevBest ? ' (was ' + m.prevBest + ')' : '') + '. ' : 'Your best is ' + (md.best[m.ch] | 0) + '. ') + 'The score is saved.' + '</p>' +
       (m.prize ? '<canvas id="miniWheel" width="300" height="300" style="display:block;margin:4px auto;max-width:100%"></canvas><div id="miniPrize" class="sub" style="min-height:92px">Spinning the wheel\u2026</div>' : '') +
       '<div class="row" id="miniBtns"' + (m.prize ? ' style="visibility:hidden"' : '') + '>' +
