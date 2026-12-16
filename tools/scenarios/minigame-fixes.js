@@ -11,7 +11,7 @@
   function steps(n){ for (var i = 0; i < n; i++) updateMini(DT); }              /* the minigame's own loop, so the pad values set here are not reset by the pad poll */
   function tap(code){ Input.keys[code] = true; steps(1); Input.keys[code] = false; steps(1); }
   function pad(x, y, btn){ Input.padOn = true; Input.padX = x; Input.padY = y; Input.padBtn = !!btn; steps(1); Input.padX = 0; Input.padY = 0; Input.padBtn = false; steps(1); }
-  function begin(ch){ Save.data.mini.last = 0; Save.data['chapter' + ch + 'Complete'] = true; startMini(ch, null, 'menu'); G.mini.phase = 'play'; return G.mini; }
+  function begin(ch){ miniData().last = 0; Save.data['chapter' + ch + 'Complete'] = true; startMini(ch, null, 'menu'); G.mini.phase = 'play'; return G.mini; }
   function untilInput(m){ for (var k = 0; k < 600 && m.mode !== 'input' && !m.over; k++) steps(1); }
   try {
     Save.reset(); Settings.autoPause = true;
