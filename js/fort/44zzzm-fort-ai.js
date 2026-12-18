@@ -7,7 +7,9 @@
 function ftBlast(x, y, r, dm, wait, color){                                       /* a marked patch on the ground that goes off after `wait` */
   addMarker(x, y, r, wait, color || '#FF5A4A', function(m){ hostileBlast(m.x, m.y, r, dm, '#FFB070', { shake: 6 }); });
 }
-function ftRoar(e, color){ e.state = 'roar'; e.stateT = 1; sfx('boom', 0.2); addShake(10); screenFlash(color || '#FFB070', 0.2, 0.3); }
+/* a boss's voice at a phase change: the boss roar (each boss its own pitch), or the boom where the mixer is missing */
+function ftRoarSnd(e){ if (typeof Mix !== 'undefined' && Mix.roarAt) Mix.roarAt(e); else sfx('boom', 0.2); }
+function ftRoar(e, color){ e.state = 'roar'; e.stateT = 1; ftRoarSnd(e); addShake(10); screenFlash(color || '#FFB070', 0.2, 0.3); }
 const FORT_AI_COMMON = {
   ft_guard(e, dt, ux, uy, d){                                                      /* Base Guard: keeps its distance, strafes, and fires a burst of three */
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 5 * dt); e.stateT -= dt;
@@ -39,6 +41,7 @@ const FORT_AI_COMMON = {
   ft_copter(e, dt, ux, uy, d){                                                     /* Mini Copter: circles overhead and marks a bomb where she is going */
     e.ang = Math.atan2(uy, ux); e.stateT -= dt;
     if (e.dirS === undefined) e.dirS = Math.random() < 0.5 ? 1 : -1;
+    e.rotorT = (e.rotorT || 0) - dt; if (e.rotorT <= 0){ e.rotorT = 0.13; sfx('fortRotor', 0.12, e.x, e.y); }       /* its rotor beat (one gate for every copter, so a flight of them does not stack up) */
     if (e.state === 'dropwind'){ if (e.stateT <= 0){ const dm = e.dmg * 0.8; ftBlast(P.x + P.vx * 0.5, P.y + P.vy * 0.5, 90, dm, 0.9); e.state = 'idle'; e.stateT = rand(2.6, 3.6); } return [-uy * e.spdE * 0.4 * e.dirS, ux * e.spdE * 0.4 * e.dirS]; }
     const rad = d > 380 ? 1 : d < 260 ? -0.6 : 0;
     if (e.stateT <= 0 && d < 560){ e.state = 'dropwind'; e.stateT = 0.5; }
@@ -82,7 +85,7 @@ const FORT_AI_COMMON = {
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 3 * dt); e.stateT -= dt;
     if (e.state === 'burnwind'){ if (e.stateT <= 0){ e.state = 'burn'; e.stateT = 0.9; e.fireT = 0; } return [0, 0]; }
     if (e.state === 'burn'){
-      e.fireT -= dt; if (e.fireT <= 0){ e.fireT = 0.12; fireBullet(e, e.ang + rand(-0.22, 0.22), rand(260, 340), 0.22, '#FF8A3A', 5); sfx('whoosh', 0.1); }
+      e.fireT -= dt; if (e.fireT <= 0){ e.fireT = 0.12; fireBullet(e, e.ang + rand(-0.22, 0.22), rand(260, 340), 0.22, '#FF8A3A', 5); sfx('fortFlame', 0.3, e.x, e.y); }
       if (e.stateT <= 0){ e.state = 'idle'; e.stateT = rand(2, 3); } return [ux * e.spdE * 0.3, uy * e.spdE * 0.3];
     }
     const dir = d > 230 ? 1 : d < 150 ? -0.6 : 0;
@@ -162,7 +165,7 @@ const FORT_BOSS_AI = {
   ft_tank(e, dt, ux, uy, d){                                      /* Old Thunder: fires a fan of shells, drives straight through whatever is ahead (a wall stuns it), and shells her from afar onto marked patches; at half it fires more and throws a ring of shrapnel */
     e.stateT -= dt;
     if (e.pat === undefined){ e.pat = 0; e.p2 = false; e.phase = 1; e.glow = 0; }
-    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.phase = 2; e.state = 'stun'; e.stateT = 1; sfx('boom', 0.2); addShake(10); screenFlash('#FFD890', 0.2, 0.3); }
+    if (!e.p2 && e.hp < e.maxHp * 0.5){ e.p2 = true; e.phase = 2; e.state = 'stallwind'; e.stateT = 0.7; ftRoarSnd(e); addShake(10); screenFlash('#FFD890', 0.2, 0.3); addText(e.x, e.y - e.r - 14, 'Engine sputters!', '#FFD890', 16, true); }     /* half wrecked: it roars and sputters (the cue), then stalls for a second */
     e.glow = clamp((e.glow || 0) + (e.p2 ? dt : -dt), 0, 1);
     const fast = e.p2 ? 0.7 : 1;
     if (e.state === 'charge'){
@@ -176,6 +179,7 @@ const FORT_BOSS_AI = {
       }
       return [e.dashVX, e.dashVY];
     }
+    if (e.state === 'stallwind'){ if (Math.random() < dt * 12) burstParticles(e.x - Math.cos(e.ang) * e.r * 0.7, e.y - Math.sin(e.ang) * e.r * 0.7, 2, '#4A4A44', 80, 5); if (e.stateT <= 0){ e.state = 'stun'; e.stateT = 1; sfx('boom', 0.2); } return [ux * e.spdE * 0.25, uy * e.spdE * 0.25]; }
     if (e.state === 'stun'){ if (e.stateT <= 0){ e.state = 'idle'; e.stateT = 0.8; } return [0, 0]; }
     e.ang = turnTo(e.ang, Math.atan2(uy, ux), 1.8 * dt);
     if (e.state === 'chargewind'){ if (e.stateT <= 0){ e.state = 'charge'; e.stateT = 1.1; e.dashVX = Math.cos(e.ang) * 600; e.dashVY = Math.sin(e.ang) * 600; sfx('whoosh', 0.14); } return [-Math.cos(e.ang) * e.spdE * 0.3, -Math.sin(e.ang) * e.spdE * 0.3]; }
@@ -208,7 +212,7 @@ const FORT_BOSS_AI = {
     }
     if (e.state === 'burnwind'){ if (e.stateT <= 0){ e.state = 'burn'; e.stateT = e.p2 ? 2.2 : 1.6; e.fireT = 0; } return [0, 0]; }
     if (e.state === 'burn'){
-      e.fireT -= dt; if (e.fireT <= 0){ e.fireT = 0.07; for (const sd of [-1, 1]) fireBullet(e, e.ang + sd * 0.22 + rand(-0.12, 0.12), rand(300, 380), 0.16, '#FF8A3A', 6); sfx('whoosh', 0.06); }
+      e.fireT -= dt; if (e.fireT <= 0){ e.fireT = 0.07; for (const sd of [-1, 1]) fireBullet(e, e.ang + sd * 0.22 + rand(-0.12, 0.12), rand(300, 380), 0.16, '#FF8A3A', 6); sfx('fortFlame', 0.3, e.x, e.y); }
       if (e.stateT <= 0){ e.state = 'idle'; e.stateT = 1.5 * fast; } return [ux * e.spdE * 0.55, uy * e.spdE * 0.55];
     }
     if (e.state === 'dronewind'){ if (e.stateT <= 0){ twSpawnNear(e, 'jackal', e.p2 ? 4 : 3, e.r + 40); sfx('whoosh', 0.1); e.state = 'idle'; e.stateT = 1.8 * fast; } return [0, 0]; }
