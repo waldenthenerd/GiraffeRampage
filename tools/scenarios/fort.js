@@ -240,6 +240,38 @@
     out.cardBest = !/Best chaos/.test(card0) && /5 bosses · Best chaos <b[^>]*>26k<\/b> \(Uproar\)<\/p>/.test(card1) && !/Best chaos/.test(card2);
     /* a run saved part-way keeps the chaos */
     begin(); fortChaos(777, P.x, P.y, ''); var snap = runSnapshot(); out.snapChaos = snap.ftChaos === 777 && validRunSave(snap); startRun(COUNTER_CHAPTER, snap.wave, snap); steps(2); out.snapRestore = !!G.ft && G.ft.chaos === 777 && G.ft.tier === ftTierOf(777) && FT.all.length === FT_PLAN.length;
+    /* the fort review's five fixes. Continue keeps the best from before the run (the run raised the saved best as it went), and an old run save without it still works */
+    begin(); Save.data.fortChaosBest = 5000; G.ft.best0 = 5000; fortChaos(8000, P.x, P.y, ''); var sb = runSnapshot(), bestMid = Save.data.fortChaosBest;
+    startRun(COUNTER_CHAPTER, sb.wave, sb); steps(2); var bAfter = G.ft.best0; fortChaos(1000, P.x, P.y, ''); var rhC = runReportHTML({ report: runReport(0, 0) }, false);
+    var sbOld = Object.assign({}, sb); delete sbOld.ftBest0; startRun(COUNTER_CHAPTER, sbOld.wave, sbOld); steps(2); var bOld = G.ft.best0; startRun(COUNTER_CHAPTER, COUNTER_FIRST_WAVE); steps(2); var bNew = G.ft.best0;
+    out.contBest = sb.ftBest0 === 5000 && bestMid === 8000 && bAfter === 5000 && rhC.indexOf('A new best: the old one was ' + fmt(5000) + '.') >= 0 && bOld === 9000 && bNew === 9000;
+    /* a hacked gun takes only a small share of a boss: about 5% over its 30 seconds */
+    begin(390); var hb = FT.turrets[1], hm2 = mid(hb), bossHits = [], de0 = damageEnemy; fortHack(hb); spawnEnemy('lion', hm2.x + 250, hm2.y, 390); var bb = G.enemies[G.enemies.length - 1];
+    if (bb){
+      bb.hp = bb.maxHp = 1e6; bb.spd = 0; bb.big = true; damageEnemy = function(t, a){ if (dmgSrc === 'fort' && t === bb) bossHits.push(a); return de0.apply(this, arguments); };
+      put(hm2.x - 400, hm2.y + 60); try { steps(45); } finally { damageEnemy = de0; }
+    }
+    out.hackBoss = bossHits.length > 0 && bossHits.every(function(a){ return Math.abs(a - 1e6 * FT_HACK.boss) < 1; }) && FT_HACK.boss * FT_HACK.ally / FT_HACK.fire < 0.07;
+    /* searchlight beams stop at the first wall, and the beam is drawn from those reaches, not as a full fan */
+    begin(); var cut = 0, beamBad = 0;
+    FT.lights.forEach(function(l){ var c = mid(l); for (var k = 0; k < 72; k++){ var a = k * TAU / 72, r = ftBeamReach(l, c.x, c.y, a); if (r < FT_LIGHT.range){ cut++; var x = c.x + Math.cos(a) * (r + 8), y = c.y + Math.sin(a) * (r + 8); if (twIn(x, y) && !TW.solid[twCell(x, y)]) beamBad++; } } });
+    var bcv = document.createElement('canvas'); bcv.width = bcv.height = 64; var bc = bcv.getContext('2d'), arcs = 0, bLines = 0, bArc = bc.arc, bLine = bc.lineTo; bc.arc = function(){ arcs++; return bArc.apply(this, arguments); }; bc.lineTo = function(){ bLines++; return bLine.apply(this, arguments); };
+    G.ft.tracers.length = 0; ftDrawMech(bc, 0, 0, ARENA_W, ARENA_H, 1);
+    out.beamWalls = cut > 20 && beamBad === 0 && arcs === 0 && bLines >= FT_BEAM_RAYS * FT.lights.length; out.beamCut = cut;
+    /* the fort's weapons: a flamethrower's held flame plays the flame roar a few times a second (not the whoosh up to 14 times), a copter beats its rotor, a boss roars at a phase change, and Old Thunder sputters before it stalls */
+    var fT = [], nRotor = 0, nRoar = 0, sF0 = SFX.fortFlame, sR0 = SFX.fortRotor, sRo0 = SFX.roar; SFX.fortFlame = function(){ fT.push(G.time); }; SFX.fortRotor = function(){ nRotor++; }; SFX.roar = function(){ nRoar++; };
+    try {
+      begin(); put(2100, 1300); spawnEnemy('ember', 2100 + 200, 1300, G.wave); var em = G.enemies[0]; if (em){ em.hp = em.maxHp = 1e12; } var burned = false;
+      for (var kf = 0; kf < 150; kf++){ GR.step(1 / 30); noLevels(); put(2100, 1300); if (em && em.state === 'burn') burned = true; }
+      var minGap = 9; for (var kg = 1; kg < fT.length; kg++) minGap = Math.min(minGap, fT[kg] - fT[kg - 1]);
+      out.flameSnd = burned && fT.length >= 2 && minGap >= 0.29;
+      begin(); put(2100, 1300); spawnEnemy('vulture', 2100 + 300, 1300, G.wave); var cp = G.enemies[0]; if (cp){ cp.hp = cp.maxHp = 1e12; } steps(60);
+      out.rotorSnd = nRotor >= 8 && nRotor <= 20; out.rotorN = nRotor;
+      begin(390); put(2100, 1300); spawnEnemy('lion', 2100 + 420, 1300, 390); var lb = G.enemies[0]; if (lb){ lb.hp = lb.maxHp = 1e12; steps(3, 1 / 12); lb.hp = lb.maxHp * 0.3; steps(4, 1 / 12); } var roarLion = nRoar;
+      begin(400); put(2100, 1300); spawnEnemy('buffalo', 2100 + 420, 1300, 400); var ot = G.enemies[0], stSeq = [];
+      if (ot){ ot.hp = ot.maxHp = 1e12; steps(3, 1 / 12); ot.hp = ot.maxHp * 0.3; for (var kt = 0; kt < 30; kt++){ GR.step(1 / 12); noLevels(); put(2100, 1300); if (stSeq[stSeq.length - 1] !== ot.state) stSeq.push(ot.state); } }
+      out.bossRoar = roarLion >= 1 && nRoar >= 2; out.thunderCue = stSeq[0] === 'stallwind' && stSeq[1] === 'stun'; out.thunderSeq = stSeq.join('/');
+    } finally { SFX.fortFlame = sF0; SFX.fortRotor = sR0; SFX.roar = sRo0; }
     /* the detail layer: every kind draws its small parts, a ruin and the ground draw theirs, and none of it throws */
     begin(); var dtOk = typeof ftDetail === 'function' && typeof ftGroundDetail === 'function' && typeof ftRuinDetail === 'function', dcv = document.createElement('canvas'); dcv.width = 400; dcv.height = 300; var dc = dcv.getContext('2d'), kindsSeen = {};
     FT.all.forEach(function(b){ kindsSeen[b.kind] = 1; try { dc.setTransform(1, 0, 0, 1, -b.x, -b.y); ftDetail(dc, b, 1); } catch (e) { dtOk = false; out.detailErr = b.kind + ': ' + e.message; } });
@@ -254,7 +286,7 @@
   var need = ['table', 'bossWaves', 'harder', 'cast', 'bestiary', 'uniqueLooks', 'flyers', 'saveDefault', 'saveSane', 'ward', 'wardOpen', 'waves', 'pool', 'menuLocked', 'menuOpen', 'menuFilm', 'starts', 'spawns', 'hud',
     'bld', 'kinds', 'inside', 'noClash', 'reachAll', 'gatesOpen', 'startOpen', 'turretsOpen', 'fell', 'combo', 'comboEnds', 'score', 'hurt', 'shotDown', 'kickDown', 'tiers', 'tier3', 'tierTop', 'badgeOnce',
     'squadA', 'squadB', 'full', 'fullBonus', 'decay', 'relax', 'caps', 'fuse', 'boom', 'chain', 'safe', 'rubbleFire', 'turretAims', 'turretFires', 'hacking', 'hacked', 'allyShoots', 'burnsOut', 'fizzle', 'deadLamp', 'deadSmoke', 'mended', 'turretShotDown',
-    'lightOn', 'spotted', 'siren', 'alarmCalm', 'lunges', 'laser', 'reportBest', 'cardBest', 'dark', 'noSpot', 'backAgain', 'allAgain', 'notTrapped', 'payout', 'aiOk', 'bossOk', 'films', 'noEndCard', 'detail', 'detailLooks', 'finish', 'victory', 'guideLocked', 'guideOpen', 'ach', 'coLocked', 'coOpen', 'together', 'lastWave', 'endFilm', 'endVictory', 'victoryText2', 'gallery', 'report', 'snapChaos', 'snapRestore', 'oldSave'];
+    'lightOn', 'spotted', 'siren', 'alarmCalm', 'lunges', 'laser', 'reportBest', 'cardBest', 'dark', 'noSpot', 'backAgain', 'allAgain', 'notTrapped', 'payout', 'aiOk', 'bossOk', 'films', 'noEndCard', 'detail', 'detailLooks', 'finish', 'victory', 'guideLocked', 'guideOpen', 'ach', 'coLocked', 'coOpen', 'together', 'lastWave', 'endFilm', 'endVictory', 'victoryText2', 'gallery', 'report', 'snapChaos', 'snapRestore', 'contBest', 'hackBoss', 'beamWalls', 'flameSnd', 'rotorSnd', 'bossRoar', 'thunderCue', 'oldSave'];
   out.failed = QA.need(out, need);
   out.pass = out.errs.length === 0 && !out.err && out.failed.length === 0;
   QA.done(out);

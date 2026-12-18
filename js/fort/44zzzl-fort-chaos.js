@@ -23,17 +23,23 @@ const FT_TIERS = [
 const FT_COMBO = { window: 5, step: 0.1, cap: 20 };
 const FT_ALARM = { a: 35, b: 70, full: 100, decay: 3, quiet: 4, cap: { a: 2, b: 2, c: 3 } };
 const FT_LIGHT = { range: 540, half: 0.19, spot: 0.6, cool: 9, speed: 0.55 };
-const FT_HACK = { reach: 95, time: 1.6, ally: 30, fire: 0.22, range: 700 };
+const FT_HACK = { reach: 95, time: 1.6, ally: 30, fire: 0.22, range: 700, boss: 0.0004 };     /* boss: the share of a boss's health one shot takes (about 5% from one gun over its 30 seconds) */
 WARD.push({ name: 'Fort Camo', c: '#6A7048' }); WARD.push({ name: 'Calamity Gold', c: '#E8B83A' });          /* 51 and 52: Chapter 16's colors (wardUnlocked in js/ui/44e-wardrobe.js) */
 BUILDING_DMG_TAKEN.blast = 1;                       /* an explosion's damage to a neighbouring building is not trimmed the way a blast from a card is */
 /* the fort's own sounds: the siren when a searchlight catches her (two rising and falling whoops) and the fizzle of a hacked gun burning out (a hiss, a dying buzz, a few crackles) */
 SFX.fortSiren = function(){ for (let k = 0; k < 2; k++){ const d = k * 0.62; this.tone('sawtooth', 560, 940, 0.31, 0.03, d); this.tone('sawtooth', 940, 560, 0.31, 0.03, d + 0.31); this.tone('sine', 560, 940, 0.31, 0.04, d); this.tone('sine', 940, 560, 0.31, 0.04, d + 0.31); } };
 SFX.fortFizzle = function(){ this.burst(0.5, 0.07, 6000, 900, 0.7, 0, 'highpass'); this.tone('square', 360, 55, 0.4, 0.03, 0.02); for (let i = 0; i < 4; i++) this.burst(0.03, 0.05, 2600, 1800, 1, 0.1 + i * 0.08 + Math.random() * 0.03, 'bandpass'); };
+/* a flamethrower's roar: low rushing noise with a hiss on top, long enough that the next one starts before it ends, so a held flame sounds like one steady blast */
+SFX.fortFlame = function(){ const b = this.abilityGain; this.burst(0.42, 0.11, 760, 420, 0.6, 0, 'lowpass', b); this.burst(0.36, 0.03, 3400, 2400, 0.9, 0.03, 'bandpass', b); this.tone('sawtooth', 64, 54, 0.4, 0.025, 0, 0, b); };
+/* a copter's rotor: one beat of the helicopter rotor the films use (FILM_SND.thud, js/films/27-film-mars.js) */
+SFX.fortRotor = function(){ if (typeof FILM_SND !== 'undefined' && FILM_SND.thud) FILM_SND.thud(0.55); };
 function ftTierOf(c){ let t = -1; for (let i = 0; i < FT_TIERS.length; i++) if (c >= FT_TIERS[i].at) t = i; return t; }
 function ftTierColor(){ const ft = G.ft; return ft && ft.tier >= 0 ? FT_TIERS[ft.tier].c : '#FFE49A'; }
 function fortChaosInit(){
   G.ft = { chaos: G.ftChaosRestore | 0, waveChaos: 0, combo: 0, comboT: 0, alarm: 0, lvl: 0, quiet: 0, fullT: 0, squads: { a: 0, b: 0, c: 0 }, tracers: [], wrecked: 0, tip: false, smokeT: 0, arrowT: 0 };
-  G.ftChaosRestore = 0; G.ft.tier = ftTierOf(G.ft.chaos); G.ft.best0 = (Save.data && Save.data.fortChaosBest) | 0;      /* the best before this run, so the report can say when it was beaten */
+  const saved = (Save.data && Save.data.fortChaosBest) | 0, r0 = G.ftBest0Restore;
+  G.ftChaosRestore = 0; G.ftBest0Restore = -1; G.ft.tier = ftTierOf(G.ft.chaos);
+  G.ft.best0 = r0 >= 0 ? Math.min(r0 | 0, saved) : saved;      /* the best before this run, so the report can say when it was beaten (a run picked up with Continue keeps the best from before it began: the run has been raising the saved best as it went) */
   FT.fuse.length = 0; FT.all.forEach(function(b){ b.tState = 'hostile'; b.allyT = 0; b.hack = 0; b.cd = 1 + Math.random() * 2; b.cd2 = 0; b.burst = 0; b.bt = 0; b.muzzle = 0; b.ang = b.ang || 0; if (b.kind === 'light'){ b.ph = b.idx * 1.7; b.spotT = 0; b.cool = 0; } });
 }
 
@@ -163,7 +169,7 @@ function fortTurretTick(b, dt){
       b.ang = turnTo(b.ang || 0, Math.atan2(tgt.y - cy, tgt.x - cx), 9 * dt);
       if (b.cd2 <= 0){
         b.cd2 = FT_HACK.fire; b.muzzle = 0.08; const a = b.ang; ftTrace(cx + Math.cos(a) * 42, cy + Math.sin(a) * 42, tgt.x, tgt.y, '#9AF0C8'); sfx('zap', 0.05, cx, cy);
-        const prev = dmgSrc; dmgSrc = 'fort'; damageEnemy(tgt, tgt.big ? tgt.maxHp * 0.0016 : tgt.maxHp * 0.12 + 1, { noCrit: true, quiet: true, color: '#9AF0C8' }); dmgSrc = prev;
+        const prev = dmgSrc; dmgSrc = 'fort'; damageEnemy(tgt, tgt.big ? tgt.maxHp * FT_HACK.boss : tgt.maxHp * 0.12 + 1, { noCrit: true, quiet: true, color: '#9AF0C8' }); dmgSrc = prev;
         if (tgt.dead) fortChaos(15, tgt.x, tgt.y - 10, '');
       }
     }
@@ -239,6 +245,17 @@ waveClearFX = function(){ if (G.chapter === COUNTER_CHAPTER && G.biome === 'fort
 function fortFinishSave(){ const d = Save.data; if (!d) return; d.chapter14Complete = true; d.chapter15Complete = true; d.chapter16Complete = true; d.chapter17Complete = true; if (G.ft) d.fortChaosBest = Math.max(d.fortChaosBest | 0, Math.min(99999999, G.ft.chaos | 0)); Save.write(); }
 
 /* ---- pictures: the searchlight beams and the gun tracers on the ground, and the chaos panel over everything ---- */
+/* how far searchlight l's beam reaches along angle a before a wall stops it: it steps out through the solid map, past the cells of the light's own housing */
+const FT_BEAM_RAYS = 13;
+function ftBeamReach(l, cx, cy, a){
+  const s = TW.solid; if (!s) return FT_LIGHT.range;
+  const c = Math.cos(a), n = Math.sin(a), hx0 = Math.floor(l.x / TW_NAV) * TW_NAV, hy0 = Math.floor(l.y / TW_NAV) * TW_NAV, hx1 = Math.ceil((l.x + l.w) / TW_NAV) * TW_NAV, hy1 = Math.ceil((l.y + l.h) / TW_NAV) * TW_NAV;
+  for (let r = 16; r < FT_LIGHT.range; r += 16){
+    const x = cx + c * r, y = cy + n * r; if (x >= hx0 && x < hx1 && y >= hy0 && y < hy1) continue;
+    if (!twIn(x, y) || s[twCell(x, y)]) return Math.max(40, r - 8);
+  }
+  return FT_LIGHT.range;
+}
 function ftDrawMech(ctx, x0, y0, x1, y1, t){
   const ft = G.ft; if (!ft) return;
   for (let i = 0; i < FT.lights.length; i++){
@@ -247,7 +264,9 @@ function ftDrawMech(ctx, x0, y0, x1, y1, t){
     const a = fortLightAng(l, t), hot = l.spotT > 0;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createLinearGradient(0, 0, FT_LIGHT.range, 0); g.addColorStop(0, hot ? 'rgba(255,120,90,.34)' : 'rgba(255,240,180,.30)'); g.addColorStop(1, hot ? 'rgba(255,120,90,0)' : 'rgba(255,240,180,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, FT_LIGHT.range, -FT_LIGHT.half, FT_LIGHT.half); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0);
+    for (let k = 0; k < FT_BEAM_RAYS; k++){ const da = -FT_LIGHT.half + 2 * FT_LIGHT.half * k / (FT_BEAM_RAYS - 1), r = ftBeamReach(l, cx, cy, a + da); ctx.lineTo(Math.cos(da) * r, Math.sin(da) * r); }      /* the beam stops at the first wall in its way */
+    ctx.closePath(); ctx.fill();
     ctx.globalCompositeOperation = 'source-over'; ctx.restore();
   }
   for (let i = 0; i < ft.tracers.length; i++){ const tr = ft.tracers[i]; ctx.strokeStyle = tr.c; ctx.globalAlpha = Math.min(1, tr.t * 8); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); ctx.globalAlpha = 1; }
