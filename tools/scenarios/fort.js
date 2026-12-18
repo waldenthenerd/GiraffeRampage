@@ -260,17 +260,19 @@
     out.beamWalls = cut > 20 && beamBad === 0 && arcs === 0 && bLines >= FT_BEAM_RAYS * FT.lights.length; out.beamCut = cut;
     /* the fort's weapons: a flamethrower's held flame plays the flame roar a few times a second (not the whoosh up to 14 times), a copter beats its rotor, a boss roars at a phase change, and Old Thunder sputters before it stalls */
     var fT = [], nRotor = 0, nRoar = 0, sF0 = SFX.fortFlame, sR0 = SFX.fortRotor, sRo0 = SFX.roar; SFX.fortFlame = function(){ fT.push(G.time); }; SFX.fortRotor = function(){ nRotor++; }; SFX.roar = function(){ nRoar++; };
+    var ungate = function(){ if (typeof sfxGate !== 'undefined'){ delete sfxGate.fortFlame; delete sfxGate.fortRotor; delete sfxGate.roar; } };     /* each begin() starts the clock again, so a gate left from an earlier, longer test would hold these sounds back */
     try {
+      ungate();
       begin(); put(2100, 1300); spawnEnemy('ember', 2100 + 200, 1300, G.wave); var em = G.enemies[0]; if (em){ em.hp = em.maxHp = 1e12; } var burned = false;
       for (var kf = 0; kf < 150; kf++){ GR.step(1 / 30); noLevels(); put(2100, 1300); if (em && em.state === 'burn') burned = true; }
       var minGap = 9; for (var kg = 1; kg < fT.length; kg++) minGap = Math.min(minGap, fT[kg] - fT[kg - 1]);
-      out.flameSnd = burned && fT.length >= 2 && minGap >= 0.29;
-      begin(); put(2100, 1300); spawnEnemy('vulture', 2100 + 300, 1300, G.wave); var cp = G.enemies[0]; if (cp){ cp.hp = cp.maxHp = 1e12; } steps(60);
+      out.flameSnd = burned && fT.length >= 2 && minGap >= 0.29; out.flameN = fT.length;
+      begin(); put(2100, 1300); spawnEnemy('vulture', 2100 + 300, 1300, G.wave); ungate(); var cp = G.enemies[0]; if (cp){ cp.hp = cp.maxHp = 1e12; } steps(60);
       out.rotorSnd = nRotor >= 8 && nRotor <= 20; out.rotorN = nRotor;
-      begin(390); put(2100, 1300); spawnEnemy('lion', 2100 + 420, 1300, 390); var lb = G.enemies[0]; if (lb){ lb.hp = lb.maxHp = 1e12; steps(3, 1 / 12); lb.hp = lb.maxHp * 0.3; steps(4, 1 / 12); } var roarLion = nRoar;
-      begin(400); put(2100, 1300); spawnEnemy('buffalo', 2100 + 420, 1300, 400); var ot = G.enemies[0], stSeq = [];
+      begin(390); put(2100, 1300); spawnEnemy('lion', 2100 + 420, 1300, 390); ungate(); var lb = G.enemies[0]; if (lb){ lb.hp = lb.maxHp = 1e12; steps(3, 1 / 12); lb.hp = lb.maxHp * 0.3; steps(4, 1 / 12); } var roarLion = nRoar;
+      begin(400); put(2100, 1300); spawnEnemy('buffalo', 2100 + 420, 1300, 400); ungate(); var ot = G.enemies[0], stSeq = [];
       if (ot){ ot.hp = ot.maxHp = 1e12; steps(3, 1 / 12); ot.hp = ot.maxHp * 0.3; for (var kt = 0; kt < 30; kt++){ GR.step(1 / 12); noLevels(); put(2100, 1300); if (stSeq[stSeq.length - 1] !== ot.state) stSeq.push(ot.state); } }
-      out.bossRoar = roarLion >= 1 && nRoar >= 2; out.thunderCue = stSeq[0] === 'stallwind' && stSeq[1] === 'stun'; out.thunderSeq = stSeq.join('/');
+      out.bossRoar = roarLion >= 1 && nRoar >= 2; out.roarN = nRoar; out.thunderCue = stSeq[0] === 'stallwind' && stSeq[1] === 'stun'; out.thunderSeq = stSeq.join('/');
     } finally { SFX.fortFlame = sF0; SFX.fortRotor = sR0; SFX.roar = sRo0; }
     /* the detail layer: every kind draws its small parts, a ruin and the ground draw theirs, and none of it throws */
     begin(); var dtOk = typeof ftDetail === 'function' && typeof ftGroundDetail === 'function' && typeof ftRuinDetail === 'function', dcv = document.createElement('canvas'); dcv.width = 400; dcv.height = 300; var dc = dcv.getContext('2d'), kindsSeen = {};
