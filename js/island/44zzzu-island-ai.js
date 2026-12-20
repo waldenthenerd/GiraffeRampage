@@ -5,7 +5,7 @@
 /* Each is called like a Tower behavior from the enemy update's default branch: (e, dt, ux, uy, d) -> [mvx, mvy], e.spdE is its speed. ux and uy already point the way round the
    rocks and buildings (towerSteer), and every shot dies on one, so the shooters check twSight first. The lunge and the rush are the Siege's (sgLunge, sgRush).
    The water: whatever a behavior returns is then scaled by ilWaterMul, so a swimmer (def.swim) is quicker in the shallows and slower on the sand, and everything else wades.
-   The eels and the snakes go under when they are in the water and still some way off (e.hidden: only a dark shape and a wake show); they come up to strike.
+   The eels and the snakes go under when they are in the water and still some way off (e.hidden: only a dark shape and a wake show, and nothing can lock on to it or hit it); they come up to strike.
    The bosses use the Tower's phase idea: at half health (Specimen Zero: at 70% and 35%) they change gear with a roar. */
 function ilWaterMul(e){
   if (e.def.flyOver) return 1;
@@ -19,8 +19,8 @@ function ilSpines(e, n, speed, dmgMul){ twRing(e, n, speed, dmgMul, '#E8D8FF', 4
 /* go under: in the water and further off than `near`, a hider swims fast and unseen; it surfaces with a splash */
 function ilHide(e, d, near){
   const under = e.wet && d > near;
-  if (under && !e.hidden){ e.hidden = true; ilSplash(e.x, e.y, 0.8); }
-  else if (!under && e.hidden){ e.hidden = false; ilSplash(e.x, e.y, 1.1); sfx('whoosh', 0.06); }
+  if (under && !e.hidden){ e.hidden = true; e.untarg = true; ilSplash(e.x, e.y, 0.8); }          /* under, nothing can lock on to it or hit it */
+  else if (!under && e.hidden){ e.hidden = false; e.untarg = false; ilSplash(e.x, e.y, 1.1); sfx('whoosh', 0.06); }
   return e.hidden;
 }
 const ISLE_AI_COMMON = {

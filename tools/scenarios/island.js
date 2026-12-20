@@ -128,11 +128,12 @@
     ['hyena', 'grub', 'jackal', 'cheetah', 'warthog', 'vulture', 'rhino', 'baboon', 'honeybadger', 'mamba', 'ember', 'termite'].forEach(function(type){
       begin(430); var cx = 1000, cy = 1680; put(cx, cy);
       var e = spawnEnemy(type, cx + 380, cy, 430); if (!e){ aiBad += type + ':none '; return; }
-      var seen = {}; e.hp = e.maxHp = 1e12; var px = e.x, py = e.y, maxShots = 0, maxMk = 0, moved = 0, hid = false;
-      for (var k = 0; k < 90; k++){ GR.step(1 / 12); noLevels(); put(cx + Math.sin(k * 0.2) * 60, cy); if (e.state) seen[e.state] = 1; if (e.hidden) hid = true; maxShots = Math.max(maxShots, G.eproj.length); maxMk = Math.max(maxMk, G.markers.length); moved = Math.max(moved, hyp(e.x - px, e.y - py)); if (e.dead) break; }
+      var seen = {}; e.hp = e.maxHp = 1e12; var px = e.x, py = e.y, maxShots = 0, maxMk = 0, moved = 0, hid = false, hidTarg = false;
+      for (var k = 0; k < 90; k++){ GR.step(1 / 12); noLevels(); put(cx + Math.sin(k * 0.2) * 60, cy); if (e.state) seen[e.state] = 1; if (e.hidden){ hid = true; if (!e.untarg) hidTarg = true; } maxShots = Math.max(maxShots, G.eproj.length); maxMk = Math.max(maxMk, G.markers.length); moved = Math.max(moved, hyp(e.x - px, e.y - py)); if (e.dead) break; }
       ai[type] = Object.keys(seen).join('/') + ' shots' + maxShots + ' mk' + maxMk + ' mv' + Math.round(moved) + (hid ? ' hid' : '') + (e.dead ? ' dead' : '');
       if (!(moved > 20 || maxShots > 0 || maxMk > 0)) aiBad += type + ' ';
       if ((type === 'jackal' || type === 'mamba') && !hid) aiBad += type + ':nohide ';
+      if (hidTarg) aiBad += type + ':hiddenTargetable ';          /* under the water nothing can lock on to it */
     });
     out.ai = ai; out.aiOk = aiBad === ''; out.aiBad = aiBad;
     /* the Crab Tank's plate: a hit on its front does a tenth of one from behind */
@@ -167,10 +168,14 @@
     out.spotsOk = ISLE_SIGHT.every(function(s2){ return s2.k !== 'out' || (!isleWet(s2.x, s2.y) && ilClear(s2.x, s2.y, 30) && rc.seen[twCell(s2.x, s2.y)]); }) &&
       ISLE_NOTES.every(function(N){ return !inWall(N.x, N.y, 20) && !isleWet(N.x, N.y) && !TW.blocked[twCell(N.x, N.y)] && rc.seen[twCell(N.x, N.y)]; }) &&
       ISLE_BUOYS.every(function(a){ return isleWet(a[0], a[1]) && ilClear(a[0], a[1], 30); }) && ISLE_CAMS.every(function(c){ return !inWall(c[0], c[1], 6); });
+    var far = true; ISLE_NOTES.forEach(function(A, ia){ ISLE_NOTES.forEach(function(B, ib){ if (ia < ib && hyp(A.x - B.x, A.y - B.y) < 400) far = false; }); }); out.notesApart = far;          /* finding one note never gives another away */
     /* the scientist shows once on an ordinary wave, ducks away when she comes close, and is gone; not on a boss wave */
     begin(411); startWave(412); G.introFX = null; G.banner = null; G.bannerHold = null; clear(); put(1600, 1400); G.il.sightIn = 0.01; steps(3);
     var sgt = G.il.sight; out.sight = !!sgt;
     if (sgt){ put(sgt.x + 120, sgt.y + 40); steps(3); out.sightDuck = !G.il.sight || G.il.sight.ph === 'duck'; steps(90); out.sightGone = !G.il.sight; }
+    /* spotted outdoors she backs away only over open ground: never into a fence, a rock or the sea, whichever side she is seen from */
+    var sOpen = true; ISLE_SIGHT.forEach(function(s3, si3){ if (s3.k !== 'out') return; [[120, 40], [0, -140], [-140, 0], [140, 0], [0, 140]].forEach(function(o){ var p3 = ilSightXY(s3); clear(); G.il.sightIn = undefined; G.il.sight = { i: si3, t: 0, ph: 'look', x: p3.x, y: p3.y, a: 0, f: 0 }; put(p3.x + o[0], p3.y + o[1]);
+      for (var k5 = 0; k5 < 45; k5++){ steps(1); put(p3.x + o[0], p3.y + o[1]); var g3 = G.il.sight; if (!g3) break; if (!ilClear(g3.x, g3.y, 0) || isleWet(g3.x, g3.y)) sOpen = false; } }); }); out.sightOpen = sOpen; G.il.sight = null;
     startWave(415); out.noSightBoss = G.il.sightIn === undefined; clear();
     /* a door slides shut when she walks up and opens after she has gone; a camera follows her */
     begin(); put(640, 860); steps(30); out.doorShut = ilDoor(1).open < 0.05; put(2130, 2760); steps(150); out.doorOpen = ilDoor(1).open > 0.9;
@@ -218,6 +223,8 @@
     /* the music: the lab's theme past the fence, the island's outside it, and no flip-flopping on the line */
     begin(); Music.want.theme = 'isle'; put(2000, 700); Music.refresh(); var mLab = Music.want.theme; Music.want.theme = 'isle'; put(2000, 950); Music.refresh(); var mMid = Music.want.theme;
     Music.want.theme = 'isle'; put(2000, 1200); Music.refresh(); var mOut = Music.want.theme; out.music = mLab === 'islelab' && mMid === 'islelab' && mOut === 'isle' && !!MUSIC_THEMES.islelab;
+    /* round the fence's ends through the side shallows is still outside it */
+    var mEnds = [[300, 700], [3900, 700], [300, 300], [3900, 300]].every(function(q){ G.il.inLab = false; Music.want.theme = 'isle'; put(q[0], q[1]); Music.refresh(); var a1 = Music.want.theme; G.il.inLab = true; Music.want.theme = 'isle'; Music.refresh(); return a1 === 'isle' && Music.want.theme === 'isle'; }); out.musicEnds = mEnds;
     /* the floor tank and the cameras draw on the menu's picture too */
     try { ilWatchWorld(CTX, 1700, 100, 2500, 900, 1, false); out.menuDraw = true; } catch (e){ out.menuDraw = String(e); }
     out.chase = IL_OUT_T.D > IL_OUT_T.C && IL_OUT_T.END >= IL_OUT_T.D + 5 && MARS_FILMS.isleout.end === IL_OUT_T.END;
@@ -253,6 +260,7 @@
     /* wading throws the island's splashes, and the eels speed up with the shells only so far */
     mg.p.y = gH * 0.9; steps(1); mg.fx = []; mg.inv = 9; mg.p.y = gH * DASH_LANES[1]; steps(1); out.miniSplash = mg.fx.some(function(f){ return f.ring; }) && mg.fx.some(function(f){ return f.col === '#E8FAFA'; });
     out.miniEelCap = dashEelSpeed(0) === 120 && dashEelSpeed(DASH_EEL_MAX) === dashEelSpeed(DASH_EEL_MAX + 40) && dashEelSpeed(DASH_EEL_MAX) > dashEelSpeed(DASH_EEL_MAX - 1);
+    var tries = []; for (var t6 = 0; t6 < 3; t6++){ startMini(ISLE_CHAPTER, null, 'menu'); tries.push(G.mini.eels.map(function(e6){ return Math.round(e6.x); }).join() + '|' + Math.round(G.mini.shell.x)); } out.miniSeed = tries[0] !== tries[1] || tries[1] !== tries[2];          /* each try lays the eels and the shells out afresh */
     Save.data.mini.stars[ISLE_CHAPTER] = 3; out.miniWard = wardUnlocked(57) === true; G.mini = null; G.state = 'menu';
 
     /* photo codes: an island creature and the Reef scales pattern survive the round trip, and an older photo keeps its old format */
@@ -291,9 +299,9 @@
   } catch (e) { out.err = String(e && e.stack || e); }
   var need = ['table', 'bossWaves', 'harder', 'cast', 'bestiary', 'uniqueLooks', 'traits', 'art', 'saveDefault', 'saveSane', 'ward', 'wardOpen', 'waves', 'pool', 'menuLocked', 'menuOpen', 'menuFilm', 'starts', 'spawns', 'hud',
     'props', 'inside', 'noClash', 'reachAll', 'ventsOpen', 'startOpen', 'wetMap', 'wetMatches', 'dryStart', 'dryTick', 'wade', 'dryLost', 'dryLostOnce', 'dryHad', 'dryContinue', 'dryFresh', 'filmSounds', 'lateFilmSounds', 'swimMul', 'aiOk', 'crabPlate', 'jellySplit', 'jellyOnce', 'bossOk', 'glimpse', 'glimpseGoes', 'clean', 'notClean',
-    'tune', 'spotsOk', 'sight', 'sightDuck', 'sightGone', 'noSightBoss', 'doorShut', 'doorOpen', 'camTrack', 'brief', 'briefOn', 'briefGone', 'noteTake', 'noteBest', 'noteAch',
-    'enterOk', 'zeroInRoom', 'tell', 'coconut', 'palmBump', 'buoy', 'buoyBack', 'boat', 'wakeOn', 'prints', 'music', 'menuDraw', 'chase',
-    'films', 'noEndCard', 'mini', 'miniBite', 'miniShell', 'miniSplash', 'miniEelCap', 'miniWard', 'photo', 'photoOld', 'backdrop', 'finish', 'finishWet', 'victory', 'guideLocked', 'guideOpen', 'ach', 'coLocked', 'coOpen', 'together', 'minimap',
+    'tune', 'spotsOk', 'notesApart', 'sight', 'sightOpen', 'sightDuck', 'sightGone', 'noSightBoss', 'doorShut', 'doorOpen', 'camTrack', 'brief', 'briefOn', 'briefGone', 'noteTake', 'noteBest', 'noteAch',
+    'enterOk', 'zeroInRoom', 'tell', 'coconut', 'palmBump', 'buoy', 'buoyBack', 'boat', 'wakeOn', 'prints', 'music', 'musicEnds', 'menuDraw', 'chase',
+    'films', 'noEndCard', 'mini', 'miniBite', 'miniShell', 'miniSeed', 'miniSplash', 'miniEelCap', 'miniWard', 'photo', 'photoOld', 'backdrop', 'finish', 'finishWet', 'victory', 'guideLocked', 'guideOpen', 'ach', 'coLocked', 'coOpen', 'together', 'minimap',
     'lastWave', 'endFilm', 'endMini', 'endVictory', 'gallery', 'snap', 'snapRestore'];
   out.failed = QA.need(out, need);
   out.pass = out.errs.length === 0 && !out.err && out.failed.length === 0;
