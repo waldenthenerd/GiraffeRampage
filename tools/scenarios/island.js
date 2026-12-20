@@ -260,7 +260,7 @@
     /* wading throws the island's splashes, and the eels speed up with the shells only so far */
     mg.p.y = gH * 0.9; steps(1); mg.fx = []; mg.inv = 9; mg.p.y = gH * DASH_LANES[1]; steps(1); out.miniSplash = mg.fx.some(function(f){ return f.ring; }) && mg.fx.some(function(f){ return f.col === '#E8FAFA'; });
     out.miniEelCap = dashEelSpeed(0) === 120 && dashEelSpeed(DASH_EEL_MAX) === dashEelSpeed(DASH_EEL_MAX + 40) && dashEelSpeed(DASH_EEL_MAX) > dashEelSpeed(DASH_EEL_MAX - 1);
-    var tries = []; for (var t6 = 0; t6 < 3; t6++){ startMini(ISLE_CHAPTER, null, 'menu'); tries.push(G.mini.eels.map(function(e6){ return Math.round(e6.x); }).join() + '|' + Math.round(G.mini.shell.x)); } out.miniSeed = tries[0] !== tries[1] || tries[1] !== tries[2];          /* each try lays the eels and the shells out afresh */
+    var tries = []; for (var t6 = 0; t6 < 3; t6++){ Save.data.mini.last = 0; startMini(ISLE_CHAPTER, null, 'menu'); tries.push(G.mini.eels.map(function(e6){ return Math.round(e6.x); }).join() + '|' + Math.round(G.mini.shell.x)); } out.miniSeed = tries[0] !== tries[1] || tries[1] !== tries[2];          /* each try lays the eels and the shells out afresh */
     Save.data.mini.stars[ISLE_CHAPTER] = 3; out.miniWard = wardUnlocked(57) === true; G.mini = null; G.state = 'menu';
 
     /* photo codes: an island creature and the Reef scales pattern survive the round trip, and an older photo keeps its old format */
