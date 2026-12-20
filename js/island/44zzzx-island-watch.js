@@ -38,7 +38,7 @@ const ISLE_NOTES = [
   { x: 760, y: 1200, type: 'jackal', title: 'Specimen log 11: the Eel Hound', text: 'A moray, trained alongside the guard dogs. It comes when it is called. It also comes when it is not.' },
   { x: 1640, y: 1880, type: 'vulture', title: 'Specimen log 17: the Jelly Drifter', text: 'A moon jelly, charged in the pump house. Cut one in half and you get two. Please stop cutting them in half.' },
   { x: 2850, y: 2760, type: 'cheetah', title: 'Specimen log 22: the Urchin Roller', text: 'A long-spined urchin, taught to roll down the tank ramp for its food. It has kept practising. On everything.' },
-  { x: 2320, y: 520, type: 'wildfire', title: 'Specimen log 00: Specimen Zero', text: 'The first one. Everything else in this lab was learned from it. Keep the tank room pumps running at all times, and never open the floor tank.' }
+  { x: 3400, y: 760, type: 'wildfire', title: 'Specimen log 00: Specimen Zero', text: 'The first one. Everything else in this lab was learned from it. Keep the tank room pumps running at all times, and never open the floor tank.' }
 ];
 const ISLE_FTANK = { x: 2100, y: 400, r: 86 };          /* the floor tank in the middle of the tank room */
 function ilNotesFound(){ let n = 0; const b = Save.data ? Save.data.isleNotes | 0 : 0; for (let i = 0; i < 5; i++) if (b & (1 << i)) n++; return n; }
