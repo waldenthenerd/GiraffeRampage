@@ -30,7 +30,7 @@ registerMini({
   goalText: 'Goal: gather 10 shells in 45 seconds',
   init: function(m, g){
     m.p = { x: g.W / 2, y: g.H * 0.9, ph: 0, moving: false }; m.lives = 3; m.inv = 0;
-    const R = miniRng(91); m.R = R; m.eels = [];
+    const R = miniRng((Math.random() * 4294967296) >>> 0); m.R = R;          /* a new seed each try, so the eels and the shells are never the same twice */ m.eels = [];
     DASH_LANES.forEach(function(ly, i){ for (let k = 0; k < 2; k++) m.eels.push({ lane: i, x: g.W * (k * 0.5 + R() * 0.3), d: i % 2 ? -1 : 1, ph: R() * 6 }); });
     m.shell = null; m.spawn = function(){ const top = m.R() < 0.6, y = top ? g.H * (0.2 + m.R() * 0.06) : g.H * (DASH_LANES[Math.floor(m.R() * 2)] + 0.09); m.shell = { x: g.W * (0.12 + m.R() * 0.76), y: y, ph: m.R() * 6 }; };
     m.spawn();

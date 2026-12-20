@@ -38,7 +38,7 @@ const ISLE_NOTES = [
   { x: 760, y: 1200, type: 'jackal', title: 'Specimen log 11: the Eel Hound', text: 'A moray, trained alongside the guard dogs. It comes when it is called. It also comes when it is not.' },
   { x: 1640, y: 1880, type: 'vulture', title: 'Specimen log 17: the Jelly Drifter', text: 'A moon jelly, charged in the pump house. Cut one in half and you get two. Please stop cutting them in half.' },
   { x: 2850, y: 2760, type: 'cheetah', title: 'Specimen log 22: the Urchin Roller', text: 'A long-spined urchin, taught to roll down the tank ramp for its food. It has kept practising. On everything.' },
-  { x: 3650, y: 520, type: 'wildfire', title: 'Specimen log 00: Specimen Zero', text: 'The first one. Everything else in this lab was learned from it. Keep the tank room pumps running at all times, and never open the floor tank.' }
+  { x: 3400, y: 760, type: 'wildfire', title: 'Specimen log 00: Specimen Zero', text: 'The first one. Everything else in this lab was learned from it. Keep the tank room pumps running at all times, and never open the floor tank.' }
 ];
 const ISLE_FTANK = { x: 2100, y: 400, r: 86 };          /* the floor tank in the middle of the tank room */
 function ilNotesFound(){ let n = 0; const b = Save.data ? Save.data.isleNotes | 0 : 0; for (let i = 0; i < 5; i++) if (b & (1 << i)) n++; return n; }
@@ -63,7 +63,8 @@ function ilWatchTick(dt){
       sg.a = Math.atan2(P.y - sg.y, P.x - sg.x); sg.f = Math.min(1, sg.f + dt * 3);
       if (d < 300 || sg.t > 6){ sg.ph = d < 300 ? 'duck' : 'leave'; sg.t = 0; if (s.k === 'win'){ ilShut(sg.i).want = 1; ilShut(sg.i).hold = 9; if (sg.ph === 'duck') sfx('clunk', 0.2, sg.x, sg.y); } else if (s.k === 'door'){ ilDoor(s.d).hold = 0; ilDoor(s.d).shut = true; sfx('clunk', 0.2, sg.x, sg.y); } }
     } else {
-      if (s.k === 'out'){ const sp = sg.ph === 'duck' ? 300 : 90; sg.a = Math.atan2(sg.y - P.y, sg.x - P.x); sg.x += Math.cos(sg.a) * sp * dt; sg.y += Math.sin(sg.a) * sp * dt; }
+      if (s.k === 'out'){ const sp = sg.ph === 'duck' ? 300 : 90; sg.a = Math.atan2(sg.y - P.y, sg.x - P.x); const nx = sg.x + Math.cos(sg.a) * sp * dt, ny = sg.y + Math.sin(sg.a) * sp * dt;
+        if (ilClear(nx, ny, 12) && !isleWet(nx, ny) && !(TW.blocked && TW.blocked[twCell(nx, ny)])){ sg.x = nx; sg.y = ny; } }      /* she backs away only over open ground: at a fence, a rock or the sea she stops and fades where she is */
       sg.f = Math.max(0, sg.f - dt * (sg.ph === 'duck' ? 1.4 : 0.9));
       if (sg.f <= 0 && (s.k !== 'win' || ilShut(sg.i).v > 0.98)) il.sight = null;
     }

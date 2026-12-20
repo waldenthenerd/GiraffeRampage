@@ -127,6 +127,6 @@ const ilTouchBaseMusic = Music.refresh;
 Music.refresh = function(){
   ilTouchBaseMusic.apply(this, arguments);
   if (G.state !== 'playing' || G.attract || G.biome !== 'isle' || G.chapter !== ISLE_CHAPTER || !G.il) return;
-  const il = G.il; if (P.y < 900) il.inLab = true; else if (P.y > 1010) il.inLab = false;          /* the fence is at 900: in past it, out a little way below it */
+  const il = G.il; if (P.y < 900 && P.x > 380 && P.x < 3820) il.inLab = true; else if (P.y > 1010 || P.x < 330 || P.x > 3870) il.inLab = false;          /* the fence runs along y 900 from x 380 to 3820: in past it, out a little way below it or round either end through the shallows */
   if (il.inLab && this.want.theme === 'isle') this.want.theme = 'islelab';
 };
