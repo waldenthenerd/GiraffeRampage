@@ -62,14 +62,17 @@ function fortClimbScene(ctx, t){
     const reach = csSm(0.8, 3.6, u), up = csSm(3.8, 9, u), gx = 620, gyy = csLerp(gy + 20, top + 74, up);
     const rot = -1.32 * (csSm(3.2, 4.6, u) - csSm(8.2, 9, u));                                                      /* she tips back and goes up it on all fours, then rights herself on top */
     ctx.save(); ctx.translate(gx, gyy); ctx.rotate(rot); csGiraffe(ctx, { x: 0, y: 0, s: 0.66, face: 1, walk: u * 7, moving: up > 0.02 && up < 0.98, neck: csLerp(0.3, 1.0, reach), head: csLerp(0.1, -0.3, reach), tuck: 0, bare: true, boots: false }); ctx.restore();
-  } else {                                                                           /* on the wall: the whole fort below her, and she jumps */
-    const u = t - T.C, gy = 640, k = csLerp(1.0, 1.4, csSm(0, 4, u)); ftNight(ctx, t, 0.5);
+  } else {                                                                           /* on the wall: the whole fort below her, and she jumps (the wall top high enough that the jump and the landing stay in the picture, above the caption) */
+    const u = t - T.C, gy = 430, land = gy + 170, k = csLerp(1.0, 1.4, csSm(0, 4, u)); ftNight(ctx, t, 0.5);
     ctx.fillStyle = '#10161E'; ctx.fillRect(0, gy - 120, CS_W, 200); ftSkyline(ctx, gy - 70, k, t, true, true);
     for (let i = 0; i < 4; i++) ftSearch(ctx, 250 + i * 260, gy - 90, -1.2 + Math.sin(t * 0.8 + i * 1.3) * 0.7, 460, 60, 0.2);
-    ctx.fillStyle = '#242C34'; ctx.fillRect(0, gy + 6, CS_W, 120); ctx.fillStyle = '#4A4E54'; ctx.fillRect(0, gy, CS_W, 14);
-    const jump = csSm(5.2, 7.2, u), gx = csLerp(300, 460, csSm(0, 5, u) * 0.2 + jump * 0.8), gyy = csLerp(gy - 8, gy + 230, jump * jump);
-    csGiraffe(ctx, { x: gx, y: gyy, s: 0.7, face: 1, walk: u * 4, moving: u < 5, neck: csLerp(0.4, 0.8, jump), head: -0.1, tuck: jump, bare: true, boots: false });
-    if (u > 7.2){ const lp = (u - 7.2) / 0.8; if (lp < 1){ ctx.strokeStyle = 'rgba(255,240,200,' + (1 - lp) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(gx, gy + 236, 40 + lp * 160, 10 + lp * 30, 0, 0, TAU); ctx.stroke(); } }
+    ctx.fillStyle = '#1A2026'; ctx.fillRect(0, gy + 120, CS_W, CS_H - gy - 120); ctx.fillStyle = '#2E363E'; ctx.fillRect(0, gy + 120, CS_W, 5);              /* the yard inside, where she lands */
+    fdCracks(ctx, { n: 8, seed: 61700, y0: gy + 132, y1: CS_H - 8, span: CS_W + 160, x0: -80, col: 'rgba(0,0,0,.35)' });
+    ctx.fillStyle = '#242C34'; ctx.fillRect(0, gy + 6, CS_W, 114); ctx.fillStyle = '#4A4E54'; ctx.fillRect(0, gy, CS_W, 14);
+    const jump = csSm(5.2, 7.2, u), gx = csLerp(300, 620, csSm(0, 5, u) * 0.2 + jump * 0.8), gyy = csLerp(gy - 8, land, jump * jump) - 70 * Math.sin(Math.PI * jump);
+    if (u > 7.0){ const sa = csSm(7.0, 7.2, u) * 0.3; ctx.fillStyle = 'rgba(0,0,0,' + sa.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(gx, land + 4, 70, 10, 0, 0, TAU); ctx.fill(); }   /* her shadow in the yard as she comes down */
+    csGiraffe(ctx, { x: gx, y: gyy, s: 0.7, face: 1, walk: u * 4, moving: u < 5, neck: csLerp(0.4, 0.8, jump), head: -0.1, tuck: jump * (1 - csSm(6.6, 7.2, u)), bare: true, boots: false });
+    if (u > 7.2){ const lp = (u - 7.2) / 0.8; if (lp < 1){ ctx.strokeStyle = 'rgba(255,240,200,' + (1 - lp) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(gx, land + 6, 40 + lp * 160, 10 + lp * 30, 0, 0, TAU); ctx.stroke(); } }
   }
 }
 MARS_FILMS.fortflight = {

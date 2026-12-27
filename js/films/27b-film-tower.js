@@ -88,11 +88,12 @@ function towerFlightScene(ctx, t){
     twPlaza(ctx, t, gy, true, sc);
     csGiraffe(ctx, { x: csLerp(100, 920, csSm(0.2, 6.4, u)), y: gy + 4, s: 0.78, face: 1, walk: u * 7, moving: u < 6.6, neck: 0.22, head: 0.08, bare: true, boots: false });
   } else {                                                                          /* the lobby, and the elevator */
-    const u = t - T.D, gy = 560;
+    const u = t - T.D;
     twLobby(ctx, t, u);
-    const open = csSm(2.6, 4, u) * (1 - csSm(5.4, 6.4, u));
-    csGiraffe(ctx, { x: csLerp(220, 760, csSm(0.4, 4.4, u)), y: gy + 80 + 6 * csSm(0.4, 4.4, u), s: csLerp(0.9, 0.62, csSm(0.4, 4.4, u)), face: 1, walk: u * 7, moving: u < 4.6, neck: 0.25, head: 0.08, bare: true, boots: false });
-    twLiftDoors(ctx, 640, 232, open, u);
+    const open = csSm(2.4, 3.6, u) * (1 - csSm(5.4, 6.4, u)), walk = csSm(0.4, 3.8, u), step = csSm(3.9, 4.9, u), inside = u > 4.85;
+    const her = () => csGiraffe(ctx, { x: csLerp(csLerp(220, 640, walk), 640, step), y: csLerp(csLerp(646, 452, walk), 381, step), s: csLerp(csLerp(0.9, 0.62, walk), 0.5, step), face: 1, walk: u * 7, moving: u < 4.9, neck: 0.25, head: 0.08, bare: true, boots: false });
+    twLiftDoors(ctx, 640, 232, open, u, inside ? her : null);                     /* across the marble to the lift; once she steps over the threshold she is inside the car, and the doors close on her */
+    if (!inside) her();
   }
 }
 /* the plaza by the river: paving, a helipad, lamps, and the bit of tower that reaches the ground */
@@ -133,13 +134,14 @@ function twLobby(ctx, t, u){
   ctx.fillStyle = '#1E1A2E'; ctx.fillRect(506, 102, 268, 40); ctx.font = '900 26px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#05081A'; ctx.fillStyle = '#FFE066'; ctx.strokeText('GREYMERE', 640, 132); ctx.fillText('GREYMERE', 640, 132); ctx.textAlign = 'left';
   csGlow(ctx, 640, 310, 240, '#FFE49A', 0.12);
 }
-function twLiftDoors(ctx, cx, y, open, u){
-  const w = 200, h = 150, x = cx - w / 2, gap = open * 46;
+function twLiftDoors(ctx, cx, y, open, u, inside){
+  const w = 200, h = 150, x = cx - w / 2, gap = open * 74;
   ctx.fillStyle = '#C8A850'; ctx.fillRect(x - 14, y - 14, w + 28, h + 14); ctx.fillStyle = '#7A6428'; ctx.fillRect(x - 14, y - 14, w + 28, 4); ctx.fillStyle = '#10141C'; ctx.fillRect(x - 6, y - 6, w + 12, h + 6); ctx.fillStyle = '#1E2A38'; ctx.fillRect(x, y, w, h);
   if (open > 0.05){ const gg = ctx.createLinearGradient(0, y, 0, y + h); gg.addColorStop(0, '#FFF6D8'); gg.addColorStop(1, '#C8B890'); ctx.fillStyle = gg; ctx.fillRect(cx - gap, y, gap * 2, h); ctx.fillStyle = 'rgba(80,60,30,.5)'; ctx.fillRect(cx - gap, y + h * 0.55, gap * 2, 4); }
+  if (inside){ ctx.save(); ctx.beginPath(); ctx.rect(x, y - 60, w, h + 60); ctx.clip(); inside(); ctx.restore(); }          /* whoever is in the car, behind the door leaves (her head may rise above the opening, never past the frame's sides) */
   for (const dl of [[x, w / 2 - gap], [cx + gap, w / 2 - gap]]){ const dg = ctx.createLinearGradient(dl[0], 0, dl[0] + dl[1], 0); dg.addColorStop(0, '#B8A060'); dg.addColorStop(0.5, '#D8C27C'); dg.addColorStop(1, '#A89050'); ctx.fillStyle = dg; ctx.fillRect(dl[0], y, dl[1], h); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(dl[0] + 8, y + 22, Math.max(0, dl[1] - 16), h - 34); ctx.fillStyle = '#E8D890'; ctx.fillRect(dl[0] + 4, y + 4, Math.max(0, dl[1] - 8), 8); }
   ctx.fillStyle = '#6A5A2A'; ctx.fillRect(x + (w / 2 - gap) - 2, y, 2, h); ctx.fillRect(cx + gap, y, 2, h);
-  ctx.fillStyle = '#10141C'; ctx.fillRect(cx - 24, y - 44, 48, 26); ctx.strokeStyle = '#C8A850'; ctx.lineWidth = 2; ctx.strokeRect(cx - 24, y - 44, 48, 26); ctx.fillStyle = '#9AE8FF'; ctx.font = '900 18px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(open > 0.9 ? 'L' : u > 6 ? '1' : 'L', cx, y - 24); ctx.textAlign = 'left';
+  ctx.fillStyle = '#10141C'; ctx.fillRect(cx - 24, y - 44, 48, 26); ctx.strokeStyle = '#C8A850'; ctx.lineWidth = 2; ctx.strokeRect(cx - 24, y - 44, 48, 26); ctx.fillStyle = '#9AE8FF'; ctx.font = '900 18px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u > 6.4 ? String(Math.min(25, 1 + Math.floor((u - 6.4) * 14))) : 'L', cx, y - 24); ctx.textAlign = 'left';
   ctx.fillStyle = '#B8A060'; ctx.fillRect(x + w + 20, y + 44, 24, 64); ctx.fillStyle = '#10141C'; ctx.fillRect(x + w + 23, y + 47, 18, 58);              /* the call plate, screwed to the wall beside the doors */
   ctx.fillStyle = '#9AE8FF'; ctx.beginPath(); ctx.moveTo(x + w + 25, y + 70); ctx.lineTo(x + w + 32, y + 54); ctx.lineTo(x + w + 39, y + 70); ctx.fill(); fillCircle(ctx, x + w + 32, y + 90, 6, Math.sin(u * 5) > 0 ? '#9AE8FF' : '#2A4A5A');
 }
@@ -152,7 +154,8 @@ MARS_FILMS.towerflight = {
   },
   cues: filmCues([[0.4, () => SFX.click()], [1.6, () => SFX.whoosh()], [8.4, () => SFX.whoosh()], [14.0, () => SFX.click()], [16.4, () => SFX.click()], [20.4, () => SFX.whoosh()], [23.6, () => SFX.click()], [28.4, () => SFX.click()]],
     filmRotor(0.2, 8.6, 0.22, 0.22, 0.6, 0.7).concat(filmRotor(8.6, 11.4, 0.22, 0.5, 0.7, 0.15), [[9.0, () => filmSnd('clunk', 0.6)], [17.0, () => filmSnd('slide', 0.5)],   /* set down on the plaza; the front door */
-    [23.8, () => filmSnd('step', 0.6)], [24.3, () => filmSnd('step', 0.6)], [24.8, () => filmSnd('step', 0.6)], [26.8, () => filmSnd('step', 0.6)], [28.8, () => filmSnd('ding', 0.9)], [29.4, () => filmSnd('slide', 0.5)]]))   /* the lobby and the lift */
+    [23.8, () => filmSnd('step', 0.6)], [24.3, () => filmSnd('step', 0.6)], [24.8, () => filmSnd('step', 0.6)], [25.3, () => filmSnd('step', 0.55)], [25.4, () => filmSnd('ding', 0.9)], [25.5, () => filmSnd('slide', 0.5)],
+    [25.9, () => filmSnd('step', 0.5)], [26.5, () => filmSnd('step', 0.45)], [27.2, () => filmSnd('step', 0.5)], [27.7, () => filmSnd('step', 0.4)], [28.4, () => filmSnd('slide', 0.5)], [29.3, () => filmSnd('clunk', 0.5)], [29.4, () => filmSnd('hum', 0.8)], [30.4, () => filmSnd('hum', 0.6)]]))   /* the lobby: the lift arrives, she steps in, the doors close and it starts up */
 };
 
 /* ---- film 2 (32 s): the vial in the corner office, the terrace, the paraglider, the other roof, and the second helicopter ---- */

@@ -37,6 +37,25 @@ function filmRotor(t0, t1, gap0, gap1, v0, v1){
   return out;
 }
 function filmCues(own, more){ return own.concat(more).sort(function(a, b){ return a[0] - b[0]; }); }
+/* the four older films (the Moon, Venus, the Homecoming, Area 51) were made before these sounds and had only the game's clicks and booms: their big moments get them here,
+   in among the cues they already have (CS_CUES, CV_CUES, HM_CUES, A51_CUES, built by the time this file loads) */
+(function(){
+  const S = (k, v) => () => filmSnd(k, v), put = (cues, more) => { more.forEach(function(c){ cues.push([c[0], S(c[1], c[2])]); }); cues.sort(function(a, b){ return a[0] - b[0]; }); };
+  const roar = (t0, t1, v0, v1) => { const out = []; for (let t = t0; t < t1; t += 1.35){ const f = (t - t0) / Math.max(0.01, t1 - t0); out.push([Math.round(t * 100) / 100, 'rumble', v0 + (v1 - v0) * f]); } return out; };   /* an engine burning, a roar every 1.35 s */
+  put(CS_CUES, [[4.3, 'clunk', 0.5], [4.6, 'slide', 0.4], [6.2, 'pour', 0.8], [8.0, 'rumble', 0.6]].concat(roar(9.3, 25.2, 1, 0.45), [[21.0, 'wind', 0.6],      /* the pad, the water, the launch and Max Q */
+    [25.4, 'bang', 0.6], [26.0, 'clunk', 0.6]], roar(27.3, 32.2, 0.6, 0.45), [[29.0, 'clunk', 0.4], [29.8, 'bang', 0.35], [32.2, 'clunk', 0.5], [33.0, 'clunk', 0.45]],   /* the stages going */
+    roar(34.2, 35.5, 0.5, 0.5), roar(36.4, 40, 0.6, 0.4), [[40.2, 'clunk', 0.4], [46.4, 'clunk', 0.8], [48.4, 'slide', 0.4], [61.2, 'clunk', 0.6]],                   /* the burn for the Moon, docking, the lander let go */
+    roar(64.4, 74.4, 0.5, 0.3), [[65.4, 'clunk', 0.4], [74.6, 'thud', 0.9], [74.7, 'clunk', 0.7], [91.0, 'siren', 0.6], [91.9, 'siren', 0.55], [92.8, 'siren', 0.5], [93.7, 'crash', 0.6]]));   /* the descent, touchdown, the alarm */
+  put(CV_CUES, [[4.6, 'step', 0.5], [5.1, 'step', 0.5], [5.6, 'step', 0.5], [7.4, 'slide', 0.5], [7.6, 'clunk', 0.6]].concat(roar(9.9, 17.2, 1, 0.6),             /* boarding, the hatch, liftoff */
+    [[13.4, 'bang', 0.8], [14.0, 'siren', 0.4], [20.0, 'siren', 0.5], [20.9, 'siren', 0.4], [23.6, 'siren', 0.5], [26.4, 'wind', 0.7], [28.0, 'wind', 0.8], [29.6, 'rumble', 0.6], [29.8, 'siren', 0.5], [31.0, 'wind', 0.8],   /* hit, damaged, entry */
+    [32.2, 'bang', 0.6], [33.5, 'wind', 0.7], [35.4, 'wind', 0.5], [37.3, 'crash', 1], [41.6, 'wind', 0.4], [43.0, 'crackle', 0.5], [44.2, 'step', 0.5], [44.8, 'step', 0.5]]));   /* eject, the parachute, impact, the hot surface */
+  put(HM_CUES, [[4.7, 'step', 0.5], [5.2, 'step', 0.5], [5.7, 'slide', 0.5], [8.5, 'hum', 0.6]].concat(roar(8.6, 14.6, 0.7, 1), roar(15.6, 18.4, 0.5, 0.3),     /* boarding, the engine core lighting, liftoff */
+    [[29.5, 'wind', 0.7], [31.0, 'wind', 0.8], [32.4, 'rumble', 0.5], [39.8, 'thud', 0.8], [39.9, 'clunk', 0.8], [40.4, 'wind', 0.4], [42.9, 'slide', 0.5], [43.2, 'wind', 0.4],   /* re-entry, touchdown, the canopy */
+    [46.0, 'step', 0.5], [46.5, 'step', 0.5], [47.0, 'step', 0.5], [47.6, 'clunk', 0.6], [47.8, 'slide', 0.5]]));                                                /* across the hangar, and the hatch */
+  put(A51_CUES, [[4.8, 'step', 0.5], [5.3, 'step', 0.5], [6.4, 'clunk', 0.5]].concat(roar(9.1, 13, 0.8, 0.5),                                                    /* the old jet, and takeoff */
+    [[28.0, 'siren', 0.6], [28.9, 'siren', 0.5], [31.0, 'wind', 0.6], [32.4, 'wind', 0.7], [35.0, 'wind', 0.9], [36.6, 'wind', 0.9], [38.2, 'wind', 0.8], [39.8, 'wind', 0.8], [41.4, 'wind', 0.7], [43.0, 'wind', 0.6],   /* the radar, the jump, freefall */
+    [45.0, 'slide', 0.6], [45.4, 'wind', 0.4], [47.0, 'wind', 0.3], [52.4, 'thud', 0.8], [52.9, 'step', 0.5]]));                                                 /* the parachute, and down */
+})();
 function marsPlanet(ctx, cx, cy, r){
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
   const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r); g.addColorStop(0, '#E88A5A'); g.addColorStop(0.6, '#B8502E'); g.addColorStop(1, '#6A2A18'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);

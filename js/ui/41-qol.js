@@ -263,6 +263,15 @@ function filmList(){
   L.push({ kind: 'isleout', title: 'Two Helicopters', sub: 'The tank room floods, someone runs for the helipad, and an old friend comes in low.', un: !!d.chapter18Complete });
   return L;
 }
+/* how a locked film is unlocked, in one line: most come with the end of a chapter (internal numbers, shown with chapterLabel), a few with something else */
+const FILM_UNLOCK = { sh1: 1, sh2: 2, sh3: 3, sh4: 4, sh5: 5, sh6: 6, moon: 7, venus: 8, sh9: 9, a51: 11, mars: 12, marshome: 13, domeflight: 13, domeout: 14, towerflight: 14,
+  towerout: 15, siegeflight: 15, siegeout: 16, fortflight: 16, fortout: 17, islesail: 17, isleout: 18, skyin: 18, skyout: 19,
+  home: 'Build the spaceplane and fly it home from Venus.', mships: 'Reach wave 315, on Mars.', fusion: 'Build the Card Fusion Machine in town.' };
+function filmUnlockHint(kind){
+  const u = FILM_UNLOCK[kind];
+  if (typeof u === 'string') return u;
+  return u ? 'Finish Chapter ' + (typeof chapterLabel === 'function' ? chapterLabel(u) : u) + ' to unlock it.' : 'Keep playing to unlock it.';
+}
 function galleryButtonHTML(){
   const L = filmList(), n = L.filter(function(f){ return f.un; }).length;
   if (!n) return '';
@@ -275,7 +284,7 @@ function showGallery(){
   for (let i = 0; i < L.length; i++){
     const f = L[i];
     rows += '<div class="shoprow' + (f.un ? '' : ' rowlocked') + '"><div class="ic">' + ico(f.un ? '@t-x-plane' : '@t-x-lock') + '</div>' +
-      '<div class="txt"><div class="nm">' + (f.un ? f.title : 'Locked') + '</div><div class="ds">' + (f.un ? f.sub : 'Not seen yet.') + '</div></div>' +
+      '<div class="txt"><div class="nm">' + (f.un ? f.title : 'Locked') + '</div><div class="ds">' + (f.un ? f.sub : 'Not seen yet. ' + filmUnlockHint(f.kind)) + '</div></div>' +
       (f.un ? '<button class="btn sm buy" data-a="film-' + f.kind + '">Watch</button>' : '<div class="reqlock">Locked</div>') + '</div>';
   }
   setOverlay(

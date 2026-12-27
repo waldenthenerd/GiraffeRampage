@@ -16,7 +16,8 @@
         var d = ca.getImageData(0, 0, 640, 360).data, lit = 0; for (var q = 0; q < d.length; q += 64) if (d[q] + d[q + 1] + d[q + 2] > 30) lit++;
         if (lit < 20 && j > 1 && j < 16) bad.push(k + ' ' + tt.toFixed(1) + ': black'); } });
     G.cut = null; G.state = 'menu';
-    out.films = kinds.length; out.bad = bad; out.pass = out.errs.length === 0 && bad.length === 0; return QA.done(out);
+    var ranOn = false, played = startCutscene(function(){ ranOn = true; }, false, 'nofilm'); out.unknownKind = played === false && ranOn && !G.cut && G.state === 'menu';   /* a kind that is no film plays nothing (not the Moon film) and goes straight on */
+    out.films = kinds.length; out.bad = bad; out.pass = out.errs.length === 0 && bad.length === 0 && out.unknownKind; return QA.done(out);
   }
   var kind = QA.params.kind || 'moon', n = +(QA.params.n || 12), cols = +(QA.params.cols || 4), fw = +(QA.params.w || 480), fh = Math.round(fw * 9 / 16);
   var shn = shChapterOf(kind), mf = MARS_FILMS[kind];
