@@ -93,7 +93,7 @@
     if (gs){ gs.t = 99; for (var q2 = 0; q2 < 200 && Sky.en.indexOf(gs) >= 0; q2++){ Sky.hull = Sky.max; steps(1); } check('breaksOff', Sky.en.indexOf(gs) < 0 && Sky.escDown === 0); }
     /* ---- the Grey Escort and the White Bird ---- */
     skyStart(5); steps(100); var greys = Sky.en.filter(function(e){ return e.k === 'grey'; }); check('grey', greys.length === 2 && greys[0].side !== greys[1].side && greys.every(function(e){ return e.boss; }));
-    clearWave(); steps(60); check('ckpt', Sky.ckpt === 6);
+    clearWave(); steps(60); check('ckpt', Sky.ckpt === 6 && Save.data.skyCkpt === 6);
     skyStart(10); steps(80); var wb = Sky.en.filter(function(e){ return e.k === 'white'; })[0]; check('white', !!wb && wb.boss);
     if (wb){
       Sky.inv = 1e9; steps(30); check('whiteEscorts', wb.phase === 0 && wb.far && wb.guards.length === 2 && wb.guards.every(function(g){ return g.k === 'gunship' && g.guard && Sky.en.indexOf(g) >= 0; }));
@@ -108,6 +108,8 @@
     skyStart(3); steps(40); Sky.inv = 0; Sky.hull = 1; skyHurt(50); steps(80); check('down', Sky.hold === 'down' && /sky-retry/.test(document.body.innerHTML));
     GR.handleAction('sky-retry'); check('retry', Sky.on && Sky.wave === 1 && Sky.hull === Sky.max && !Sky.hold);
     skyStart(7); steps(20); Sky.inv = 0; Sky.hull = 1; skyHurt(50); steps(80); GR.handleAction('sky-retry'); check('retryCkpt', Sky.wave === 6);
+    skyStart(6, 'chapter', { fan: 1, plate: 1 }); check('ckptPerks', Sky.perks.fan === 1 && Sky.perks.plate === 1 && !Sky.perks.rapid && !Sky.perks.twin);
+    steps(20); Sky.inv = 0; Sky.hull = 1; skyHurt(50); steps(80); GR.handleAction('sky-retry'); check('retryKeepsPerks', Sky.wave === 6 && Sky.perks.fan === 1 && Sky.perks.plate === 1 && !Sky.perks.twin);
     /* ---- pause ---- */
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); check('pause', Sky.hold === 'pause');
     var tt = Sky.t; steps(10); check('paused', Sky.t === tt);
@@ -130,7 +132,13 @@
     check('films', filmList().filter(function(f){ return (f.kind === 'skyin' || f.kind === 'skyout') && f.un; }).length === 2);
     var bad = 0; ['skyin', 'skyout'].forEach(function(k){ (k === 'skyin' ? SKY_IN_CAPS : SKY_OUT_CAPS).forEach(function(c){ if (/the end|thanks for playing|credits/i.test(c[1] + ' ' + c[2])) bad++; }); }); check('noEndCard', bad === 0);
     check('mini', MINI[SKY_CHAPTER] && MINI[SKY_CHAPTER].id === 'skypatrol' && MINI_STAR[SKY_CHAPTER] && MINI_STAR_CHAPTERS.indexOf(SKY_CHAPTER) >= 0 && miniEndsRun(SKY_CHAPTER) && miniUnlocked(SKY_CHAPTER));
-    Save.data.mini = { own: {}, best: {}, stars: {}, last: 0, plays: 0, hat: '', boot: '' }; startMini(SKY_CHAPTER, null, 'menu'); G.mini.phase = 'play';
+    Save.data.mini = { own: {}, best: {}, stars: {}, last: 0, plays: 0, hat: '', boot: '' };
+    var seeds = []; for (var sq = 0; sq < 3; sq++){ Save.data.mini.last = 0; startMini(SKY_CHAPTER, null, 'menu'); seeds.push(G.mini.R()); } check('miniSeed', seeds[0] !== seeds[1] || seeds[1] !== seeds[2]);      /* each patrol plays differently */
+    Save.data.mini.last = 0; startMini(SKY_CHAPTER, null, 'menu'); var pm = G.mini; pm.phase = 'play'; pm.dr = []; pm.spawnT = 1e9; pm.fire = 1e9;          /* a mine near her blinks and goes off, taking a drone beside it */
+    pm.dr.push({ k: 'jackal', x: pm.p.x, y: pm.p.y - 70 * miniGeom().s, hp: 1, ph: 0, t: 0, vy: 0 }, { k: 'hyena', x: pm.p.x + 30 * miniGeom().s, y: pm.p.y - 90 * miniGeom().s, hp: 2, ph: 0, t: 0, vy: 0 });
+    var pl0 = pm.lives, armed = false; for (var mq = 0; mq < 30; mq++){ GR.step(1 / 30); if (pm.dr.some(function(d){ return d.k === 'jackal' && d.arm !== undefined; })) armed = true; }
+    check('miniMine', armed && pm.dr.length === 0 && pm.score === 1 && pm.lives === pl0 - 1);
+    Save.data.mini.last = 0; MINI[SKY_CHAPTER].seed = 175; startMini(SKY_CHAPTER, null, 'menu'); delete MINI[SKY_CHAPTER].seed; G.mini.phase = 'play';
     for (var mm = 0; mm < 120; mm++){ K.KeyA = mm % 40 < 20; K.KeyD = !K.KeyA; GR.step(1 / 30); } K.KeyA = K.KeyD = false; check('miniPlays', G.mini && G.mini.score > 0);
     G.mini = null; G.state = 'menu';
     check('wreck', TOWN_DIST.harbour.p.some(function(p){ return p.k === 'skywreck'; }));
@@ -188,6 +196,7 @@
     idle(); tap('KeyU'); check('nextKey', Sky.gun === 'right'); steps(20); tap('KeyU'); check('nextWraps', Sky.gun === 'left');
     var wheel = function(d){ window.dispatchEvent(new WheelEvent('wheel', { deltaY: d })); steps(20); };
     wheel(100); var w1 = Sky.gun; wheel(100); var w2 = Sky.gun; wheel(100); var w3 = Sky.gun; wheel(-100); check('wheel', w1 === 'nose' && w2 === 'right' && w3 === 'right' && Sky.gun === 'nose');
+    skyGoGun('right'); steps(20); for (var wq = 0; wq < 6; wq++) window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 })); var wSwipe = Sky.gun; steps(20); wheel(-100); check('wheelThrottle', wSwipe === 'nose' && Sky.gun === 'left');      /* a trackpad swipe moves her one gun, not to the far door */
     check('nextKeyListed', DEFAULT_KEYS.skyNext === 'KeyU' && KEY_ACTIONS.some(function(a){ return a[0] === 'skyNext'; }));
     /* ---- the broadside: filled by what she downs, all three guns, no heat ---- */
     idle(); tap('Space'); check('broadsideNotYet', !(Sky.all > 0));
@@ -263,9 +272,9 @@
     }
     if (QA.part(2)){
     /* ---- an old save ---- */
-    var old = JSON.parse(JSON.stringify(Save.data)); ['chapter19Complete', 'skyBestWave', 'skyEscorts', 'skyClean', 'skyAim', 'skyRuns'].forEach(function(k){ delete old[k]; });
+    var old = JSON.parse(JSON.stringify(Save.data)); ['chapter19Complete', 'skyBestWave', 'skyEscorts', 'skyClean', 'skyAim', 'skyRuns', 'skyCkpt', 'skyCkptPerks'].forEach(function(k){ delete old[k]; });
     localStorage.setItem(SAVE_KEY, JSON.stringify(old)); Save.load();
-    check('oldSave', Save.data.chapter19Complete === false && Save.data.skyAim === true && Save.data.skyBestWave === 0 && Save.data.skyRuns === 0);
+    check('oldSave', Save.data.chapter19Complete === false && Save.data.skyAim === true && Save.data.skyBestWave === 0 && Save.data.skyRuns === 0 && Save.data.skyCkpt === 0 && Object.keys(Save.data.skyCkptPerks).length === 0);
     }
   } catch (e) { out.errs.push(String(e && e.stack || e)); }
   out.pass = !out.failed.length && !out.errs.length;

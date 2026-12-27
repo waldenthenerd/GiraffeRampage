@@ -13,7 +13,15 @@ const MENU_GROUPS = [
   { id: 'play', name: 'Things to do', icon: '@t-x-crosshair', side: 'r', has: ['forage', 'mini-menu'] },
   { id: 'books', name: 'Collections', icon: '@t-x-book', side: 'r', has: ['bestiary', 'gallery', 'wardrobe', 'ach-open'] }
 ];
-const MenuUI = { open: '' };                                  /* the open group's id ('' = all closed); kept for the visit, not in the save */
+const MenuUI = { open: '' };                                  /* the open group's id ('' = all closed); the last one open is kept in the save (menuGroup) and opens again next visit */
+function menuGroupKeep(){ if (Save.data && Save.data.menuGroup !== MenuUI.open){ Save.data.menuGroup = MenuUI.open; Save.write(); } }
+/* Back (Escape, or B on a pad) shuts an open group first, and leaves the focus on its button */
+function menuGroupBack(){
+  if (G.state !== 'menu' || !MenuUI.open || typeof OV === 'undefined' || !OV.querySelector('.menu2 .mgroup.open')) return false;
+  const id = MenuUI.open; MenuUI.open = ''; menuGroupKeep(); SFX.click(); menuGroupSync(OV);
+  const b = OV.querySelector('.menu2 [data-a="mg-' + id + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {}
+  return true;
+}
 function menuGroupHTML(id, name, icon, bs){
   const names = bs.map(function(b){ const t = b.childNodes; for (let k = 0; k < t.length; k++) if (t[k].nodeType === 3 && t[k].textContent.trim()) return t[k].textContent.trim(); return ''; }).filter(Boolean);
   return '<button class="btn ghost mgbtn hasic" data-a="mg-' + id + '" aria-expanded="false"><span class="mbi">' + ico(icon) + '</span>' + name +
@@ -74,7 +82,7 @@ function menuDots(root){
   for (let i = 0; i < dots.length; i++){
     const ch = i + 1, d = dots[i], info = CHAPTER_INFO[i], open = chapterUnlocked(ch), done = open && menuChapterDone(ch);
     if (done) d.classList.add('done');
-    d.setAttribute('data-a', 'ch-go-' + ch); d.setAttribute('role', 'button');
+    d.setAttribute('data-a', 'ch-go-' + ch);                                         /* a real <button> (js/ui/14-menu.js), so keys and a pad reach it */
     d.title = 'Chapter ' + chapterLabel(ch) + (info ? ' · ' + info.name : '') + (done ? ' (cleared)' : open ? '' : ' (locked)');
     d.setAttribute('aria-label', d.title);
   }
@@ -92,21 +100,18 @@ function menuLatestButton(root){
   go.insertAdjacentHTML('afterend', '<button class="btn ghost mlatest" data-a="ch-latest">' + ico('@t-run') + ' Latest chapter<small>Start Chapter ' + chapterLabel(far) + (info ? ' · ' + info.name : '') + ', the furthest you have reached</small></button>');
 }
 /* ---- a locked chapter: a dark shape of its picture, one line that hints at it, and a button to the chapter that opens the way ---- */
-const MENU_TEASE = [ '',
-  'Something up north has stopped migrating.', 'The water is black, and it hums.', 'The shore ends. The journey does not.', 'Green so thick the sun gives up.',
-  'Streets with nobody in them, and cameras that turn.', 'A launch tower, and guards who were told to expect her.', 'Footprints up here that are not hers.',
-  'Two armies are already fighting over it.', 'The heat is coming from below.', 'Home is glittering, and it should not be.', 'A fence in the desert, with a great deal behind it.',
-  'The trail leaves the Earth again.', 'Mirrors in the heat, and frost on the inside.', 'Someone paid for all of this from a very high floor.', 'They know where she lives.',
-  'This time she goes to them.', 'A circle on a map, far out at sea.', 'Whatever leaves the island leaves by air.' ];
+/* each chapter's hint is its `tease` in CHAPTER_INFO (js/ui/14-menu.js); a chapter added later without one gets the line here for its biome, if any */
+const MENU_TEASE_BIOME = { sky: 'Whatever leaves the island leaves by air.' };
+function menuTease(ch){ const info = CHAPTER_INFO[ch - 1]; return info ? info.tease || MENU_TEASE_BIOME[info.biome] || '' : ''; }
 function menuNeedChapter(ch){ let n = 1; for (let i = 1; i < ch; i++) if (chapterUnlocked(i)) n = i; return n; }       /* the furthest open chapter before this one: clearing it is the next step */
 function menuLocked(root){
   const ch = menuChapter(); if (chapterUnlocked(ch)) return;
   const pic = root.querySelector('.menu2 .chpic'), desc = root.querySelector('.menu2 .chdesc'), start = root.querySelector('.menu2 .chstart[disabled]'); if (!pic || !start) return;
   pic.classList.add('sil');
   const lk = pic.querySelector('.chlock small'); if (lk) lk.textContent = 'Locked';
-  if (desc && MENU_TEASE[ch - 1]){ desc.textContent = MENU_TEASE[ch - 1]; desc.classList.add('chtease'); }
-  const need = menuNeedChapter(ch), info = CHAPTER_INFO[need - 1], next = need === ch - 1;
-  const why = ch === 11 && need === 10 ? 'Fly home in the spaceplane to open Chapter 11' : next ? 'Clear it to open Chapter ' + chapterLabel(ch) : 'The next one to clear on the way to Chapter ' + chapterLabel(ch);
+  const tease = menuTease(ch); if (desc && tease){ desc.textContent = tease; desc.classList.add('chtease'); }
+  const need = menuNeedChapter(ch), info = CHAPTER_INFO[need - 1], next = need === ch - 1, own = CHAPTER_INFO[ch - 1] && CHAPTER_INFO[ch - 1].lock;     /* `own`: the chapter's own unlock rule, in words */
+  const why = own && next ? own + ' to open Chapter ' + chapterLabel(ch) : next ? 'Clear it to open Chapter ' + chapterLabel(ch) : 'The next one to clear on the way to Chapter ' + chapterLabel(ch);
   start.outerHTML = '<button class="btn chstart chneed" data-a="ch-need">Go to Chapter ' + chapterLabel(need) + (info ? ' \u00b7 ' + info.name : '') + '<small>' + why + '</small></button>';
 }
 /* ---- changing chapter slides the old picture out and the new one in, the way the arrow points ---- */
@@ -139,8 +144,11 @@ function menuWorldSync(){
   try { buildDecor(); if (typeof SCEN !== 'undefined') SCEN.ch = 0; } catch (e) {}
 }
 (function(){
+  const nb = Nav.back;
+  Nav.back = function(){ return menuGroupBack() || nb.apply(this, arguments); };
   const sm = showMenu;
   showMenu = function(){
+    if (!MenuUI.seen && Save.data){ MenuUI.seen = true; MenuUI.open = MENU_GROUPS.some(function(g){ return g.id === Save.data.menuGroup; }) || Save.data.menuGroup === 'more' ? Save.data.menuGroup : ''; }      /* the first menu of the visit: the group left open last time */
     const ghost = menuGhost();
     const r = sm.apply(this, arguments);
     if (G.state === 'menu' && typeof OV !== 'undefined' && OV.querySelector('.menu2')){
@@ -156,7 +164,7 @@ function menuWorldSync(){
       return;
     }
     if (typeof a === 'string' && a.indexOf('mg-') === 0){                           /* open a group, or close the open one */
-      const id = a.slice(3); MenuUI.open = MenuUI.open === id ? '' : id; SFX.click();
+      const id = a.slice(3); MenuUI.open = MenuUI.open === id ? '' : id; menuGroupKeep(); SFX.click();
       if (typeof OV !== 'undefined') menuGroupSync(OV);
       return;
     }

@@ -230,7 +230,7 @@ button,.btn,.tab,.toggle{touch-action:manipulation}
 .chlock small{display:block;font-size:13px;margin-top:6px;font-weight:600;padding:0 22%}
 .chname{font-size:clamp(22px,4vw,30px);margin-top:12px;color:var(--bone)}
 .chdots{display:flex;gap:7px;justify-content:center;margin-top:8px}
-.chdot{width:9px;height:9px;border-radius:50%;background:rgba(243,234,216,.35)}
+.chdot{width:9px;height:9px;border-radius:50%;background:rgba(243,234,216,.35);border:0;padding:0;margin:0;flex:none;font:inherit;color:inherit;-webkit-appearance:none;appearance:none}      /* a <button>, so keys and a pad reach it */
 .chdot.on{background:var(--hide);box-shadow:0 0 0 2px rgba(242,179,61,.35)}
 .chdot.locked:not(.on){background:transparent;box-shadow:inset 0 0 0 1.5px rgba(243,234,216,.35)}
 .chdesc{max-width:52ch;margin:10px auto 2px;color:var(--bone);font-size:14.5px;line-height:1.5}

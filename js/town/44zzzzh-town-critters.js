@@ -2,7 +2,7 @@
 /* =============================================================================================================================
    44zzzzh-town-critters.js  --  A LITTLE LIFE ON THE STREETS AND IN THE ROOMS. Pigeons peck along the pavement of the Town Square,
    Market Street and the park path, and gulls stand on the harbor quay; when she walks up they lift off, and a while later they come
-   back down, with a clatter of wings (and a gull's cry on the quay). After dark the birds have gone to roost. In a few of the cosier rooms a cat sleeps
+   back down, with a clatter of wings (and a gull's cry on the quay). After dark the birds have gone to roost (they fade away as dusk falls). In a few of the cosier rooms a cat sleeps
    on the floor, breathing slowly; walk up to it and it can be petted (E, or tap the prompt), and it purrs.
    All of it is drawn in townDynamic (the tier for things that move: under the herd, over the street's pictures).
    ============================================================================================================================= */
@@ -53,7 +53,9 @@ function townCat(ctx, x, y, face, col, t){
     if (cat) townCat(ctx, cat[0], TG + 16, cat[1], cat[2], t);
     const flocks = TOWN_BIRDS[D.id];
     if (!flocks || dark > 0.55) return;
+    const roost = Math.min(1, (0.55 - dark) / 0.15);                                             /* at dusk they fade away to roost (and fade back in at dawn), never blink out */
     const st = Town._birds || (Town._birds = {}), V = townView(), cam = Town.camX;
+    ctx.save(); ctx.globalAlpha *= roost;
     flocks.forEach(function(f, j){
       const fx = f[0], n = f[1], gull = f[2] === 'gull', key = D.id + j, s = st[key] || (st[key] = { up: -1 });
       const near = Math.abs(Town.x - fx) < 110;
@@ -70,6 +72,7 @@ function townCat(ctx, x, y, face, col, t){
         else { const dir = i % 2 ? 1 : -1; townBird(ctx, bx + dir * p * 180, by - p * p * 260 - p * 20, dir, 0, gull, Math.sin(t * 28 + i)); }
       }
     });
+    ctx.restore();
   };
 })();
 /* petting a cat: it is in reach when she stands by it (the nearest gets the gold prompt, the other the blue one); a purr, a heart, and its back rises a little faster for a moment */

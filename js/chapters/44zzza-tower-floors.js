@@ -174,7 +174,7 @@ function towerInLift(){
 /* called every frame while a floor is cleared: the elevator is open, and walking into it starts the ride */
 function towerLiftTick(dt){
   if (!TW.open){ TW.open = true; addText(P.x, P.y - 70, 'The lift is open', '#9AE8FF', 18, true); banner('FLOOR CLEAR', 'The lift is open: walk into the glowing square', '#6AFFB0', 3.2); SFX.level(); }
-  if (!TW.ride && towerInLift() && !P.dead){ TW.ride = { t: 0, from: chapterWaveOf(G.wave), swapped: false, px: P.x, py: P.y }; SFX.whoosh(); }
+  if (!TW.ride && towerInLift() && !P.dead){ TW.ride = { t: 0, from: chapterWaveOf(G.wave), swapped: false, dinged: false, px: P.x, py: P.y }; SFX.whoosh(); filmSnd('slide', 0.5); filmSnd('clunk', 0.5); filmSnd('hum', 0.8); }   /* the doors close, the car jolts and hums */
 }
 function towerRideTick(dt){
   const r = TW.ride; if (!r) return;
@@ -183,8 +183,9 @@ function towerRideTick(dt){
   if (r.t > TW_RIDE.out) addShake(2.4);
   if (!r.swapped && r.t >= TW_RIDE.swap){
     r.swapped = true; marsClearAllies(); startWave(G.wave + 1);
-    r.px = P.x; r.py = P.y; G.waveTimer = WAVE_INTRO_S + (TW_RIDE.end - r.t); SFX.click();
+    r.px = P.x; r.py = P.y; G.waveTimer = WAVE_INTRO_S + (TW_RIDE.end - r.t); SFX.click(); filmSnd('hum', 0.6);
   } else if (r.swapped){ P.x = r.px; P.y = r.py; }
+  if (!r.dinged && r.t >= TW_RIDE.back){ r.dinged = true; filmSnd('ding', 0.9); filmSnd('slide', 0.5); }   /* the chime for the new floor, and the doors running back */
   if (r.t >= TW_RIDE.end) TW.ride = null;
 }
 /* the black-out, the floor counter and the elevator's own sounds, over the whole screen */

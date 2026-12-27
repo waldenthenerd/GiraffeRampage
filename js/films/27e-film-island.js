@@ -169,8 +169,12 @@ function isleOutScene(ctx, t){
     ilDusk(ctx, t); ilFilmSea(ctx, gy, t, u * 20, 0);
     const spx = csLerp(360, 120, csSm(0, 10, u)), spy = 230 - u * 2; ctx.save(); ctx.translate(spx, spy); ctx.scale(-0.22, 0.22); domeHeli(ctx, { x: 0, y: 0, s: 1, t: t, pal: IL_LAB_HELI }); ctx.restore();
     ctx.fillStyle = '#E8D8A8'; ctx.fillRect(900, gy + 140, CS_W - 900, CS_H - gy - 140);
-    if (board < 0.5){ csGiraffe(ctx, { x: 820, y: gy + 170, s: 0.68, face: -1, walk: 0, moving: false, neck: 0.62, head: -0.05, bare: true, boots: false }); ilWaterLegs(ctx, 816, gy + 148, 160, 60, function(){ ilFilmSea(ctx, gy, t, u * 20, 0); }, t); }
     const tx = csLerp(1500, 840, come) - go * go * 1100, ty = csLerp(180, gy - 10, come) - go * 200 + Math.sin(t * 1.7) * 6;
+    if (board < 1){                                                                  /* she waits in the shallows, then goes up the ladder hoof over hoof into the cabin (drawn before the helicopter, which hides her at the top) */
+      const cx = csLerp(820, tx - 2, csSm(0, 0.3, board)), cy = csLerp(gy + 170, ty + 46, board), climbing = board > 0.005;
+      csGiraffe(ctx, { x: cx, y: cy, s: csLerp(0.68, 0.5, board), face: -1, walk: u * 7, moving: climbing, neck: csLerp(0.62, 0.9, csSm(0, 0.3, board)), head: csLerp(-0.05, -0.3, board), bare: true, boots: false });
+      if (board < 0.3) ilWaterLegs(ctx, cx - 4, gy + 148, 160, 60, function(){ ilFilmSea(ctx, gy, t, u * 20, 0); }, t);
+    }
     ctx.save(); ctx.translate(tx, ty); ctx.scale(-1, 1); domeHeli(ctx, { x: 0, y: 0, s: csLerp(1, 0.7, go), t: t, rot: -0.04 + 0.08 * go, spin: 1, pilot: true }); ctx.restore();
     if (come > 0.95 && go < 0.02){ ctx.strokeStyle = '#C8A870'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tx - 10, ty + 40); ctx.lineTo(tx - 10, ty + 130); ctx.moveTo(tx + 10, ty + 40); ctx.lineTo(tx + 10, ty + 130); ctx.stroke(); for (let k = 0; k < 6; k++){ ctx.beginPath(); ctx.moveTo(tx - 10, ty + 52 + k * 14); ctx.lineTo(tx + 10, ty + 52 + k * 14); ctx.stroke(); } }
     for (let k = 0; k < 6; k++){ const a = (t * 1.4 + k / 6) % 1; ctx.strokeStyle = 'rgba(255,255,255,' + (0.4 * (1 - a) * (1 - go)).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, gy + 150, 40 + a * 160, 8 + a * 20, 0, 0, TAU); ctx.stroke(); }
@@ -201,7 +205,7 @@ MARS_FILMS.isleout = {
   cues: filmCues([[0.4, () => SFX.click()], [4.2, () => SFX.whoosh()], [7.8, () => SFX.click()], [10.6, () => SFX.whoosh()], [14.6, () => SFX.click()], [17.8, () => SFX.whoosh()], [21.4, () => SFX.click()], [24.6, () => SFX.whoosh()], [28.4, () => SFX.click()]], [
     [0.3, () => filmSnd('pour', 1)], [0.9, () => filmSnd('glass', 0.9)], [2.0, () => filmSnd('pour', 0.8)], [2.7, () => filmSnd('glass', 0.6)],      /* the tank room: the sea pouring in, the tanks' glass giving */
     [3.8, () => filmSnd('pour', 0.7)], [4.0, () => filmSnd('splash', 0.7)], [6.3, () => filmSnd('splash', 1)],                                       /* and Zero's last arm going under */
-    [20.1, () => filmSnd('wade', 0.7)], [20.7, () => filmSnd('wade', 0.6)]                                                                           /* she wades out to the ladder */
+    [20.1, () => filmSnd('wade', 0.7)], [20.7, () => filmSnd('wade', 0.6)], [20.9, () => filmSnd('step', 0.45)], [21.2, () => filmSnd('step', 0.45)], [21.5, () => filmSnd('clunk', 0.4)]   /* she wades out to the ladder and climbs it */
   ].concat(filmRotor(7.8, 10.4, 0.5, 0.2, 0.2, 0.9), filmRotor(10.4, 14.0, 0.19, 0.19, 0.9, 0.25),                                                    /* LAB-1 spinning up, lifting and going */
     filmRotor(15.4, 19.8, 0.24, 0.19, 0.15, 1), filmRotor(19.8, 24.4, 0.19, 0.19, 1, 0.6), filmRotor(24.6, 30.8, 0.2, 0.2, 0.7, 0.7)))                 /* the town helicopter coming in, waiting, and off after it */
 };

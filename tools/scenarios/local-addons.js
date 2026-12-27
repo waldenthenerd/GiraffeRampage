@@ -6,7 +6,7 @@ GR.handleAction('splash-go'); Ach.check = function(){ return []; };
 var ON_PURPOSE = /oops|fixtures|registered twice/;                    /* the errors this check makes on purpose (a file that throws, a repeated id) */
 var out = { errs: [], expectedErrors: ON_PURPOSE.source }; window.addEventListener('error', function(e){ if (!ON_PURPOSE.test(e.message + e.filename)) out.errs.push(e.message); });
 function finish(){
-  out.pass = out.errs.length === 0 && ['here', 'listing', 'listTxt', 'loaded', 'tagged', 'offIsOriginal', 'onCheers', 'thrown', 'noReg', 'missing', 'dupe', 'gameGoesOn', 'row', 'note', 'fileNote', 'offNote', 'wrapBad', 'escaped'].every(function(k){ return out[k] === true; });
+  out.pass = out.errs.length === 0 && ['here', 'listing', 'listTxt', 'loaded', 'tagged', 'offIsOriginal', 'onCheers', 'thrown', 'noReg', 'missing', 'dupe', 'gameGoesOn', 'row', 'note', 'fileNote', 'offNote', 'wrapBad', 'wrapThrows', 'escaped'].every(function(k){ return out[k] === true; });
   var v = QA.params.view;
   if (v === 'page'){ showAddons(); }
   else if (v === 'file'){ LOCAL_ADDONS.state = 'file'; showAddons(); }
@@ -38,6 +38,14 @@ try {
       out.onCheers = G.wave === 3 && G.texts.some(function(t){ return /Here we go again/.test(t.txt || t.text || ''); });
       addonSet('wavecheer', false); addonSet('brokenone', false);
       out.gameGoesOn = G.state === 'playing' || G.state === 'levelup';
+      /* a wrapper that throws: the original runs instead (once, even when the wrapper had already called it), the add-on is switched off and the error is listed */
+      window.__wrapMe = function(x){ return x + 1; }; window.__wrapN = 0; window.__wrapAfter = function(){ window.__wrapN++; return 'ran'; };
+      addonRegister({ id: 'wrapthrows', name: 'Wrap throws', tag: 'silly', def: true }); addonRegister({ id: 'wrapafter', name: 'Wrap after', tag: 'silly', def: true });
+      addonWrap('wrapthrows', '__wrapMe', function(base, x){ throw new Error('oops in a wrapper'); });
+      addonWrap('wrapafter', '__wrapAfter', function(base){ base(); throw new Error('oops after base'); });
+      var wasOn = addonOn('wrapthrows') && addonOn('wrapafter'), r1 = window.__wrapMe(1), r2 = window.__wrapAfter(), whys = LOCAL_ADDONS.errors.map(function(e){ return e.why; }).join(' ');
+      out.wrapThrows = wasOn && r1 === 2 && r2 === 'ran' && window.__wrapN === 1 && !addonOn('wrapthrows') && !addonOn('wrapafter') && Save.data.addons.wrapthrows === 0 &&
+        /oops in a wrapper/.test(whys) && /oops after base/.test(whys) && window.__wrapMe(5) === 6;
       hideOverlay(); G.state = 'menu';
       /* an add-on whose name, description, lock and file name hold markup: shown as text, never as tags */
       var mk = addonRegister({ id: 'markupname', name: '<b id="mkName">Bold</b> & co', desc: 'A <i id="mkDesc">desc</i> "quoted"', tag: 'silly', needs: function(){ return false; }, lock: '<u id="mkLock">never</u>' });

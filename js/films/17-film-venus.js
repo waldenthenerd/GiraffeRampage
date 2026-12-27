@@ -336,7 +336,7 @@ const CV_CUES = [];
 
 function renderCutscene(ctx, t, W, H, kind){
   W = W || G.W; H = H || G.H;
-  const V = kind === 'venus', HMF = kind === 'home', A51F = kind === 'a51', SHN = shChapterOf(kind), MF = MARS_FILMS[kind];
+  const V = kind === 'venus', HMF = kind === 'home', A51F = kind === 'a51', SHN = SH_FILMS[shChapterOf(kind)] ? shChapterOf(kind) : 0, MF = filmOwn(MARS_FILMS, kind), MOON = kind === 'moon';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const k = Math.min(W / CS_W, H / CS_H), ox = (W - CS_W * k) / 2, oy = (H - CS_H * k) / 2, T = CS_T;
   ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
@@ -346,6 +346,7 @@ function renderCutscene(ctx, t, W, H, kind){
   else if (A51F) a51Scene(ctx, t);
   else if (HMF) hmScene(ctx, t);
   else if (V) cvScene(ctx, t);
+  else if (!MOON){}                                    /* a kind that is no film: only the black */
   else if (t < T.B) csScenePad(ctx, t - T.A, t);
   else if (t < T.C) csSceneAscent(ctx, t - T.B, t);
   else if (t < T.D) csSceneTLI(ctx, t - T.C, t);
@@ -353,7 +354,7 @@ function renderCutscene(ctx, t, W, H, kind){
   else if (t < T.F) csSceneOrbit(ctx, t - T.E, t);
   else if (t < T.G) csSceneDescent(ctx, t - T.F, t);
   else csSceneSurface(ctx, t - T.G, t);
-  if (MF) MF.over(ctx, t); else if (SHN) shOverlays(ctx, t, SHN); else if (A51F) a51Overlays(ctx, t); else if (HMF) hmOverlays(ctx, t); else if (V) cvOverlays(ctx, t); else csOverlays(ctx, t);
+  if (MF) MF.over(ctx, t); else if (SHN) shOverlays(ctx, t, SHN); else if (A51F) a51Overlays(ctx, t); else if (HMF) hmOverlays(ctx, t); else if (V) cvOverlays(ctx, t); else if (MOON) csOverlays(ctx, t);
   ctx.restore();
   /* the skip button, drawn in screen space so it stays reachable outside the letterbox */
   const bw = 156, bh = 40, bx = W - bw - 16, by = H - bh - 16;
@@ -385,15 +386,31 @@ const CS_CUES = [];
 function csCueIndexAt(t, cues){ cues = cues || CS_CUES; let i = 0; while (i < cues.length && cues[i][0] < t) i++; return i; }
 
 /* ---------- state ---------- */
+/* every film by its kind, in one place: its length, its sound cues and where its scenes start (the dev keys 1-8). The Mars-format films (MARS_FILMS, from
+   js/films/27-film-mars.js on) carry their own; the older ones are listed here. A kind that is no film gives null. */
+function filmOwn(o, k){ return k && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; }
+function filmDef(K){
+  const mf = filmOwn(MARS_FILMS, K); if (mf) return mf;
+  const shn = shChapterOf(K); if (shn) return SH_FILMS[shn] ? { end: shLen(shn), cues: shCues(shn), starts: [0, 2, 4, 6, 0, 0, 0, 0] } : null;
+  if (K === 'a51') return { end: A51_T.END, cues: A51_CUES, starts: [A51_T.A, A51_T.B, A51_T.C, A51_T.D, A51_T.E, A51_T.F, A51_T.F, A51_T.F] };
+  if (K === 'home') return { end: HM_T.END, cues: HM_CUES, starts: [HM_T.A, HM_T.B, HM_T.C, HM_T.D, HM_T.E, HM_T.F, HM_T.G, HM_T.H] };
+  if (K === 'venus') return { end: CV_T.END, cues: CV_CUES, starts: [CV_T.A, CV_T.B, CV_T.C, CV_T.D, CV_T.E, CV_T.F, CV_T.F, CV_T.F] };
+  if (K === 'moon') return { end: CS_T.END, cues: CS_CUES, starts: [CS_T.A, CS_T.B, CS_T.C, CS_T.D, CS_T.E, CS_T.F, CS_T.G, CS_T.G + 15] };
+  return null;
+}
+/* plays the film of that kind (no kind is the Moon film, as the dev panel asks for it); a kind that is no film plays nothing and goes straight on to what was to follow */
 function startCutscene(after, debug, kind){
+  if (kind == null) kind = 'moon';
+  if (!filmDef(kind)){ if (after) after(); return false; }
   const prev = G.state;
   G.prevCutState = prev;
   G.state = 'cutscene';
   hideOverlay();
   HUD.classList.remove('on'); TOUCH.classList.remove('on'); PAUSEBTN.classList.remove('on');
-  G.cut = { t: 0, after: after || null, debug: !!debug, cue: 0, done: false, prevState: prev, kind: kind === 'venus' || kind === 'home' || kind === 'a51' || shChapterOf(kind) || MARS_FILMS[kind] ? kind : 'moon' };
+  G.cut = { t: 0, after: after || null, debug: !!debug, cue: 0, done: false, prevState: prev, kind: kind };
   try { SFX.init(); SFX.resume(); } catch (e) {}
   G.fadeIn = { t: 0, dur: 0.45 };                      /* the film opens out of the dark */
+  return true;
 }
 function endCutscene(){
   const c = G.cut;
@@ -408,24 +425,23 @@ function updateCutscene(dt){
   const c = G.cut;
   if (!c) return;
   c.t += dt;
-  const shn = shChapterOf(c.kind), mf = MARS_FILMS[c.kind];
-  const cues = mf ? mf.cues : shn ? SH_CUES : c.kind === 'a51' ? A51_CUES : c.kind === 'home' ? HM_CUES : c.kind === 'venus' ? CV_CUES : CS_CUES, end = mf ? mf.end : shn ? shLen(shn) : c.kind === 'a51' ? A51_T.END : c.kind === 'home' ? HM_T.END : c.kind === 'venus' ? CV_T.END : CS_T.END;
+  const F = filmDef(c.kind); if (!F){ endCutscene(); return; }
+  const cues = F.cues, end = F.end;
   while (c.cue < cues.length && cues[c.cue][0] <= c.t){ try { cues[c.cue][1](); } catch (e) {} c.cue++; }
   if (c.t >= end) endCutscene();
 }
 function cutSeek(t){
   if (!G.cut) return;
-  const K = G.cut.kind, shn = shChapterOf(K), mf = MARS_FILMS[K], E = mf ? mf.end : shn ? shLen(shn) : K === 'a51' ? A51_T.END : K === 'home' ? HM_T.END : K === 'venus' ? CV_T.END : CS_T.END, C = mf ? mf.cues : shn ? SH_CUES : K === 'a51' ? A51_CUES : K === 'home' ? HM_CUES : K === 'venus' ? CV_CUES : CS_CUES;
-  G.cut.t = csC(t, 0, E - 0.05);
-  G.cut.cue = csCueIndexAt(G.cut.t, C);
+  const F = filmDef(G.cut.kind); if (!F) return;
+  G.cut.t = csC(t, 0, F.end - 0.05);
+  G.cut.cue = csCueIndexAt(G.cut.t, F.cues);
 }
 function cutKey(e){
   if (!G.cut) return;
   if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter'){ endCutscene(); return; }
   if (G.cut.debug){
-    const starts = MARS_FILMS[G.cut.kind] ? MARS_FILMS[G.cut.kind].starts : shChapterOf(G.cut.kind) ? [0, 2, 4, 6, 0, 0, 0, 0] : G.cut.kind === 'a51' ? [A51_T.A, A51_T.B, A51_T.C, A51_T.D, A51_T.E, A51_T.F, A51_T.F, A51_T.F] : G.cut.kind === 'home' ? [HM_T.A, HM_T.B, HM_T.C, HM_T.D, HM_T.E, HM_T.F, HM_T.G, HM_T.H] : G.cut.kind === 'venus' ? [CV_T.A, CV_T.B, CV_T.C, CV_T.D, CV_T.E, CV_T.F, CV_T.F, CV_T.F] : [CS_T.A, CS_T.B, CS_T.C, CS_T.D, CS_T.E, CS_T.F, CS_T.G, CS_T.G + 15];
-    const m = /^(Digit|Numpad)([1-8])$/.exec(e.code);
-    if (m) cutSeek(starts[+m[2] - 1] + 0.05);
+    const F = filmDef(G.cut.kind), m = /^(Digit|Numpad)([1-8])$/.exec(e.code);
+    if (m && F && F.starts) cutSeek((F.starts[+m[2] - 1] || 0) + 0.05);
   }
 }
 function cutSkipHit(clientX, clientY){

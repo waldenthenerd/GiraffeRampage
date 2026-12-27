@@ -67,7 +67,8 @@ MINI_STAR_CHAPTERS.push(SKY_CHAPTER);
       '<li><b>The weather and the hour.</b> Wave 439 is flown through a rain squall and wave 443 through a cloud bank the drones come out of, and night falls as the chase goes on. Wave 442 goes down low through <b>the Needles</b>: rows of sea stacks, then a cargo ship’s cranes. Steer through the gaps; the rocks stop shots, yours too.</li>' +
       '<li><b>The escorts.</b> Hired gunships come in from the sides and fire bursts: the door guns are for them. They break off after a while if they are not shot down. Wave 440 is the <b>Grey Escort</b>, two big ones at once.</li>' +
       '<li><b>The White Bird</b> (wave 445) keeps out of range until its last two escorts are down. Then it drops cargo pods (shoot them before they burst into drones), then turns side on with its gun, and at the last it makes ramming runs: a red lane shows where it is about to come down, so get out of it.</li>' +
-      '<li>After waves 437, 439, 441 and 443 you pick one of three upgrades for the helicopter, out of thirteen. Shot down, you can start again from wave 436, or from wave 441 once the Grey Escort is down. <b>Esc</b> pauses.</li>' +
+      '<li>After waves 437, 439, 441 and 443 you pick one of three upgrades for the helicopter, out of thirteen. Shot down, you can start again from wave 436, or from wave 441 once the Grey Escort is down, with the two upgrades she had; the menu button offers wave 441 too, even after you quit. <b>Esc</b> pauses, and so does leaving the window.</li>' +
+      (t ? '' : '<li><b>A controller.</b> The stick steers. <b>X</b>, <b>Y</b> and <b>B</b> move her to the left door, the nose and the right door, <b>LB</b> and <b>RB</b> one gun along, <b>A</b> fires the broadside, <b>Back</b> turns the aiming line on and off, and <b>Start</b> pauses.</li>') +
       '<li>Bring the White Bird down and you win the coat color <b>Sky Ace</b>, gems and gold, and the wreck of LAB-1 goes on show on the quay in the Harbor. Its minigame is <b>Sky Patrol</b>.</li></ul>';
   } });
 })();
@@ -83,21 +84,35 @@ ACH.push(
 registerMini({
   ch: SKY_CHAPTER, id: 'skypatrol', name: 'Sky Patrol', unit: 'drones', dur: 45, goal: 24,
   blurb: 'One more patrol over the sea before the helicopter goes back to the hangar.\nThe lab left a lot of drones behind.',
-  hint: 'Steer with WASD or the arrow keys, or hold the mouse button to fly toward the pointer.\nThe nose gun fires by itself. Three hits and the patrol is over.',
-  touchHint: 'Drag your finger: the helicopter flies toward it.\nThe nose gun fires by itself. Three hits and the patrol is over.',
+  hint: 'Steer with WASD or the arrow keys, or hold the mouse button to fly toward the pointer.\nThe nose gun fires by itself. Shoot the mines early. Three hits and the patrol is over.',
+  touchHint: 'Drag your finger: the helicopter flies toward it.\nThe nose gun fires by itself. Shoot the mines early. Three hits and the patrol is over.',
   goalText: 'Goal: down 24 drones in 45 seconds',
-  init: function(m, g){ m.p = { x: g.W / 2, y: g.H * 0.8 }; m.lives = 3; m.inv = 0; m.dr = []; m.sh = []; m.fire = 0; m.spawnT = 0.4; m.R = miniRng(175); },
+  init: function(m, g){ m.p = { x: g.W / 2, y: g.H * 0.8 }; m.lives = 3; m.inv = 0; m.dr = []; m.sh = []; m.fire = 0; m.spawnT = 0.4;
+    m.R = miniRng(typeof MINI[SKY_CHAPTER].seed === 'number' ? MINI[SKY_CHAPTER].seed : (Math.random() * 4294967296) >>> 0); },          /* a new seed each patrol (a test may pin one with MINI[SKY_CHAPTER].seed) */
   update: function(m, dt, g){
     const s = g.s, p = m.p, st = miniSteer(m, p.x, p.y);
     if (m.inv > 0) m.inv -= dt;
     p.x = clamp(p.x + st.x * 330 * s * dt, 40 * s, g.W - 40 * s); p.y = clamp(p.y + st.y * 330 * s * dt, g.H * 0.35, g.H * 0.92);
     m.fire -= dt; if (m.fire <= 0){ m.fire = 0.14; m.sh.push({ x: p.x - 6 * s, y: p.y - 50 * s }, { x: p.x + 6 * s, y: p.y - 50 * s }); }
     m.spawnT -= dt; if (m.spawnT <= 0){ m.spawnT = Math.max(0.3, 0.75 - m.time * 0.01); const k = m.R() < 0.75 ? 'hyena' : 'jackal'; m.dr.push({ k: k, x: g.W * (0.08 + m.R() * 0.84), y: -30 * s, hp: k === 'hyena' ? 2 : 1, ph: m.R() * 6, t: 0, vy: (110 + m.time * 2.6) * s * (k === 'jackal' ? 0.7 : 1) }); }
+    const blast = function(d){                                                                 /* a Mine Drone going off: the drones round it go down with it (they count), and so does her hull if she is close */
+      const R = 80 * s; d.gone = true; miniBurst(m, d.x, d.y, 18, '#FF9A5A', { speed: 230, r: 4, life: 0.6 }); try { SFX.boom(); } catch (e) {}
+      m.dr.forEach(function(o){ if (!o.gone && Math.hypot(o.x - d.x, o.y - d.y) < R){ o.gone = true; m.score++; miniBurst(m, o.x, o.y, 8, '#FFC870', { speed: 140, r: 3, life: 0.45 }); } });
+      if (Math.hypot(p.x - d.x, p.y - d.y) < R + 20 * s) miniHurt(m, p.x, p.y - 40 * s, 'Mine!');
+    };
     for (let i = m.sh.length - 1; i >= 0; i--){ const b = m.sh[i]; b.y -= 900 * s * dt; if (b.y < -10){ m.sh.splice(i, 1); continue; }
-      for (let j = 0; j < m.dr.length; j++){ const d = m.dr[j]; if (Math.hypot(b.x - d.x, b.y - d.y) < 22 * s){ d.hp--; m.sh.splice(i, 1); if (d.hp <= 0){ m.dr.splice(j, 1); m.score++; miniBurst(m, d.x, d.y, 10, '#FFC870', { speed: 160, r: 3, life: 0.5 }); SFX.pickupS && SFX.pickupS(); } break; } } }
-    for (let i = m.dr.length - 1; i >= 0; i--){ const d = m.dr[i]; d.t += dt; d.y += d.vy * dt; if (d.k === 'hyena') d.x += Math.cos(d.t * 2.4 + d.ph) * 70 * s * dt;
-      if (d.y > g.H + 30 * s){ m.dr.splice(i, 1); continue; }
-      if (Math.hypot(d.x - p.x, d.y - p.y) < 40 * s){ m.dr.splice(i, 1); miniHurt(m, p.x, p.y - 40 * s, d.k === 'jackal' ? 'Mine!' : 'Rammed!'); } }
+      for (let j = 0; j < m.dr.length; j++){ const d = m.dr[j]; if (!d.gone && Math.hypot(b.x - d.x, b.y - d.y) < 22 * s){ d.hp--; m.sh.splice(i, 1);
+        if (d.hp <= 0){ m.score++; if (d.k === 'jackal') blast(d); else { d.gone = true; miniBurst(m, d.x, d.y, 10, '#FFC870', { speed: 160, r: 3, life: 0.5 }); try { SFX.kill(); } catch (e) {} } }
+        break; } } }
+    for (let i = 0; i < m.dr.length; i++){ const d = m.dr[i]; if (d.gone) continue; d.t += dt; d.y += d.vy * dt; if (d.k === 'hyena') d.x += Math.cos(d.t * 2.4 + d.ph) * 70 * s * dt;
+      if (d.y > g.H + 30 * s){ d.gone = true; continue; }
+      const near = Math.hypot(d.x - p.x, d.y - p.y);
+      if (d.k === 'jackal'){                                                                   /* close to her a mine blinks, then goes off; flown into, it goes off at once */
+        if (d.arm === undefined && near < 90 * s) d.arm = 0.55;
+        if (d.arm !== undefined){ d.arm -= dt; d.blink = Math.sin(d.t * 30) > 0 ? 1 : 0; }
+        if (near < 40 * s || (d.arm !== undefined && d.arm <= 0)) blast(d);
+      } else if (near < 40 * s){ d.gone = true; miniHurt(m, p.x, p.y - 40 * s, 'Rammed!'); } }
+    m.dr = m.dr.filter(function(d){ return !d.gone; });
   }
 });
 function skyPatrolSea(c, w, h, s, rng){
@@ -108,7 +123,7 @@ MINI[SKY_CHAPTER].draw = function(ctx, m, g){
   const tile = miniBg(m, g, 'skypatrol', skyPatrolSea, W, H); ctx.drawImage(tile.cv, 0, 0, W, H);
   for (let i = 0; i < 50; i++){ const x = (Math.sin(i * 91.7) * 0.5 + 0.5) * W, y = ((i * 53.3 + t * 240 * s * (0.8 + (i % 5) * 0.08)) % (H + 40)) - 20; ctx.strokeStyle = i % 4 ? 'rgba(230,246,255,.16)' : 'rgba(255,214,150,.35)'; ctx.lineWidth = (1 + i % 3) * s; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (16 + i % 7 * 6) * s, y); ctx.stroke(); }
   m.sh.forEach(function(b){ ctx.fillStyle = '#FFD27A'; ctx.fillRect(b.x - 1.6 * s, b.y - 8 * s, 3.2 * s, 14 * s); });
-  m.dr.forEach(function(d){ const def = ETYPES_SKY[d.k]; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(Math.PI / 2); SKY_DRAW[def.look](ctx, { r: def.r * s * 1.3, anim: t * 3 + d.ph }, def.color, def.dark, 0, false, def); ctx.restore(); });
+  m.dr.forEach(function(d){ const def = ETYPES_SKY[d.k]; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(Math.PI / 2); SKY_DRAW[def.look](ctx, { r: def.r * s * 1.3, anim: t * 3 + d.ph, blink: d.blink }, def.color, def.dark, 0, false, def); ctx.restore(); });
   m.focus = { x: p.x, y: p.y };
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-Math.PI / 2); if (m.inv > 0 && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.5;
   skyHeliTop(ctx, 46 * s, SKY_PAL.town, { gun: true, noRotor: true }); skyRotor(ctx, -2 * s, 0, 58 * s, t * 26, 4, false);

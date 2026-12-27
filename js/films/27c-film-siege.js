@@ -23,6 +23,9 @@ const SG_OUT_CAPS = [
   [15.6, 'ONE SMALL DRONE', 'It slips away east over the grass', 3.2],
   [19.0, 'TOWARD THE WATERHOLE', 'With a little green light on its belly', 3.0]
 ];
+/* the "ALL CLEAR?" line names the Hall, so it follows what the skyline behind it shows: standing, or wrecked in the night */
+const SG_OUT_CAPS_HALL_DOWN = SG_OUT_CAPS.map(function(c){ return c[1] === 'ALL CLEAR?' ? [c[0], c[1], 'Not quite. The Hall is down, but the herd came through', c[3]] : c; });
+function sgOutCaps(st){ return st && st.wrecked && st.wrecked.indexOf('hall') >= 0 ? SG_OUT_CAPS_HALL_DOWN : SG_OUT_CAPS; }
 const SG_HELI_PAL = { g: '#3A4A52', gd: '#222C32', gl: '#566A74', ink: '#10161A', band: '#E8C84A' };
 function sgDusk(ctx, t, k){ afSky(ctx, '#1A1030', '#7A3050', '#F08A3A'); csStars(ctx, 0.5 * (1 - k), t, 0, 0); csGlow(ctx, 980, 430, 260, '#FFB060', 0.35); fillCircle(ctx, 980, 440, 54, '#FFD890'); }
 function sgMorning(ctx, t){ afSky(ctx, '#3A4A78', '#E89A7A', '#FFD8A0'); csGlow(ctx, 300, 430, 280, '#FFE6B0', 0.4); fillCircle(ctx, 300, 450, 48, '#FFF2D0'); }
@@ -91,9 +94,9 @@ function siegeFlightScene(ctx, t){
   } else {                                                                           /* the edge of town: the militia behind their sandbags, and she drops in */
     const u = t - T.C, gy = 600; sgDusk(ctx, t, 0.9); sgSkyline(ctx, gy - 140, 0.7, t, true); sgGround(ctx, gy, '#2A1A22', '#4A2A30', 0); sgBags(ctx, 700, gy + 8, 380);
     for (let i = 0; i < 3; i++) sgMilitia(ctx, 760 + i * 130, gy - 14, 0.62, t, -1);
-    const drop = csSm(0.8, 3.2, u), gx = csLerp(300, 560, csSm(3.4, 6, u)); const gyy = csLerp(60, gy - 16, drop);
-    domeHeli(ctx, { x: 240, y: 150 + Math.sin(t * 1.4) * 6, s: 0.8, t: t, rot: -0.06, spin: 1, pilot: true, pal: SG_HELI_PAL });
-    csGiraffe(ctx, { x: gx, y: gyy, s: 0.8, face: 1, walk: u * 8, moving: u > 3.4 && u < 6, neck: csLerp(0.6, 0.3, drop), head: 0.1, tuck: 1 - drop, bare: true, boots: false });
+    const drop = csSm(0.8, 3.2, u), hy = 150 + Math.sin(t * 1.4) * 6, gx = csLerp(csLerp(248, 300, drop), 560, csSm(3.4, 6, u)), gyy = csLerp(hy + 50, gy - 16, drop);
+    if (drop > 0.005) csGiraffe(ctx, { x: gx, y: gyy, s: csLerp(0.36, 0.8, csSm(0, 0.6, drop)), face: 1, walk: u * 8, moving: u > 3.4 && u < 6, neck: csLerp(0.6, 0.3, drop), head: 0.1, tuck: 1 - drop, bare: true, boots: false });   /* she leaves the seat and drops out under the belly (drawn first, so the helicopter hides where she starts) */
+    domeHeli(ctx, { x: 240, y: hy, s: 0.8, t: t, rot: -0.06, spin: 1, pilot: drop <= 0.005, pal: SG_HELI_PAL });
   }
 }
 MARS_FILMS.siegeflight = {
@@ -152,7 +155,7 @@ MARS_FILMS.siegeout = {
   end: SG_OUT_T.END, starts: [0, SG_OUT_T.B, SG_OUT_T.C, 0, 0, 0, 0, 0], scene: siegeOutScene,
   over(ctx, t){
     const v = ctx.createRadialGradient(640, 360, 300, 640, 360, 780); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,8,12,.35)'); ctx.fillStyle = v; ctx.fillRect(0, 0, CS_W, CS_H);
-    marsFilmCaps(ctx, SG_OUT_CAPS, t, '#FFD890');
+    marsFilmCaps(ctx, sgOutCaps(sgFilmState()), t, '#FFD890');
     const f = marsFilmFade([SG_OUT_T.B, SG_OUT_T.C], SG_OUT_T.END, t); if (f > 0.005){ ctx.fillStyle = 'rgba(0,0,0,' + f + ')'; ctx.fillRect(0, 0, CS_W, CS_H); }
   },
   cues: filmCues([[0.4, () => SFX.click()], [4.6, () => SFX.whoosh()], [8.8, () => SFX.click()], [10.4, () => SFX.pickupS()], [15.6, () => SFX.whoosh()], [19.4, () => SFX.click()]], [

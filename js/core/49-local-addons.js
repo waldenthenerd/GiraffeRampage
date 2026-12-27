@@ -13,7 +13,8 @@
    between visits; it is marked "Local" on the Add-ons page with its file name. A file that fails to load, throws, or registers a bad or
    repeated id is listed on the Add-ons page with the reason, and the game goes on without it.
    addonWrap(id, name, fn) is the easy way to change the game from an add-on: it replaces the global function `name` with one that calls
-   fn(base, ...args) while the add-on is on and the original otherwise. */
+   fn(base, ...args) while the add-on is on and the original otherwise. If fn throws, the game does not break mid-run: the original runs instead
+   (unless fn already called it), the add-on is switched off, and the error is listed on the Add-ons page. */
 const LOCAL_ADDONS = { state: 'idle', files: [], errors: [], current: '', mode: '' };
 
 /* is this the player's own computer? */
@@ -97,10 +98,24 @@ function addonWrap(id, name, fn){
   const wrapped = function(){
     if (!addonOn(id)) return base.apply(this, arguments);
     const self = this, args = Array.prototype.slice.call(arguments);
-    return fn.apply(this, [function(){ return base.apply(self, arguments.length ? arguments : args); }].concat(args));
+    let called = false, got;
+    try { return fn.apply(this, [function(){ called = true; got = base.apply(self, arguments.length ? arguments : args); return got; }].concat(args)); }
+    catch (e) { addonWrapFailed(id, name, e); return called ? got : base.apply(self, args); }      /* the game goes on as if the add-on were off */
   };
   window[name] = wrapped;
   return wrapped;
+}
+
+/* a wrapper that threw: switch its add-on off for good (it is listed, so she can fix the file and switch it on again), and say so once */
+function addonWrapFailed(id, name, e){
+  const a = addonById(id), why = 'switched off: its change to ' + name + ' threw an error (' + ((e && e.message) || String(e)) + ')';
+  try { if (window.console) console.warn('add-on ' + id + ': ' + why); } catch (e2) {}
+  if (!addonOn(id)) return;
+  try { if (!addonSet(id, false)){ if (!Save.data.addons || typeof Save.data.addons !== 'object') Save.data.addons = {}; Save.data.addons[id] = 0; addonsSync(); Save.write(); } }      /* a between-runs add-on is switched off mid-run too */
+  catch (e3) { delete ADDON_ON[id]; }
+  delete ADDON_ON[id];
+  LOCAL_ADDONS.errors.push({ file: (a && a.local) || id, why: why });
+  try { gameToast('Your add-on \u201C' + ((a && a.name) || id) + '\u201D hit an error and was switched off. The Add-ons page says what went wrong.', 9000); } catch (e4) {}
 }
 
 /* a local file's addonRegister marks its add-ons; a bad or repeated id is reported, not fatal */

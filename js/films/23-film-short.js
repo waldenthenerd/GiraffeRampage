@@ -235,4 +235,21 @@ const SH_CUES = [];
   add(0.4, () => SFX.whoosh()); add(3.5, () => SFX.click()); add(6.5, () => SFX.whoosh());
   SH_CUES.sort((a, b) => a[0] - b[0]);
 })();
+/* each walk has its own sounds besides the name's click: what is under her hooves (the ground, the shallows, the open water), the weather of the place she is going to and
+   one far-off sound of it. They are the films' own sounds (FILM_SND, js/films/27-film-mars.js), which has loaded by the time a cue fires. shCues(n) gives a film's list. */
+const SH_CUES_OF = {};
+(function(){
+  const S = (k, v) => () => filmSnd(k, v), gait = (t0, t1, gap, k, v) => { const out = []; for (let t = t0; t < t1 - 1e-6; t += gap) out.push([Math.round(t * 100) / 100, S(k, v)]); return out; };
+  const own = {
+    1: gait(0.8, 3.6, 0.45, 'step', 0.3).concat([[2.6, S('wind', 0.35)], [4.2, S('wind', 0.6)], [5.9, S('wind', 0.5)]], gait(3.8, 7.0, 0.5, 'step', 0.18)),        /* the savanna's hard ground, then the snow and its wind */
+    2: [[0.6, S('wind', 0.4)]].concat(gait(0.8, 3.0, 0.5, 'step', 0.18), gait(3.2, 7.2, 0.55, 'wade', 0.5)),                                                     /* off the snow and into the swamp's shallows */
+    3: gait(0.6, 3.0, 0.55, 'wade', 0.5).concat([[3.3, S('splash', 0.7)], [4.3, S('lap', 0.8)], [5.4, S('lap', 0.7)], [6.4, S('lap', 0.6)], [5.0, S('horn', 0.25)]]),   /* she wades out, goes in, and swims; a boat far off */
+    4: [[0.6, S('lap', 0.7)], [1.7, S('lap', 0.6)], [2.8, S('splash', 0.4)]].concat(gait(3.3, 4.8, 0.5, 'wade', 0.45), gait(5.0, 7.2, 0.45, 'step', 0.25)),          /* out of the sea onto the beach, and under the trees */
+    5: gait(0.8, 4.0, 0.45, 'step', 0.22).concat(gait(4.2, 7.2, 0.45, 'step', 0.45), [[5.4, S('horn', 0.3)], [6.0, S('wind', 0.3)]]),                            /* soft forest floor, then the city's pavement, empty, and a horn far away */
+    6: gait(0.8, 7.0, 0.45, 'step', 0.4).concat([[2.2, S('wind', 0.3)], [4.6, S('rumble', 0.35)], [6.2, S('rumble', 0.25)]]),                                    /* the freeway, and an engine being tested somewhere ahead */
+    9: [[0.4, S('rumble', 0.6)], [0.8, S('crackle', 0.8)], [2.2, S('crackle', 0.7)], [2.6, () => SFX.boom()], [3.6, S('crackle', 0.7)], [4.4, S('wind', 0.4)], [5.2, S('crackle', 0.6)], [5.8, S('rumble', 0.5)], [7.0, S('crackle', 0.6)], [7.8, () => SFX.boom()], [8.6, S('crackle', 0.5)]]   /* the fires, and more coming in */
+  };
+  Object.keys(own).forEach(function(n){ SH_CUES_OF[n] = own[n].concat([[n === '9' ? 0.8 : 3.0, () => SFX.click()]]).sort((a, b) => a[0] - b[0]); });
+})();
+function shCues(n){ return SH_CUES_OF[n] || SH_CUES; }
 
