@@ -100,7 +100,7 @@ function skyStart(fromWave, mode){
   Sky.en = []; Sky.shots = []; Sky.eb = []; Sky.fx = []; Sky.objs = []; Sky.scroll = 0; Sky.keysWas = {};
   Sky.x = G.W / 2; Sky.y = G.H * 0.76;
   Sky.heat = { left: 0, nose: 0, right: 0 }; Sky.charge = 0; Sky.all = 0; Sky.stop = 0; Sky.beat = null; Sky.haz = []; Sky.kick = 0; Sky.wardUp = false; Sky.tailT = 0; Sky.low = false; Sky.lowK = 0; Sky.wx = ''; Sky.shotN = 0;
-  if (fromWave >= 6){ Sky.perks.rapid = 1; Sky.perks.twin = 1; }                             /* starting again after the Grey Escort: the two upgrades she would have had */
+  Sky.ckptPerks = null; if (fromWave >= 6) skyCkptPerks(arguments[2]);                       /* starting again after the Grey Escort: the two upgrades she picked before it */
   for (let i = 0; i < 6; i++) skySeaObj(Math.random() * G.H);
   G.state = 'sky'; G.attract = false; G.subScreen = ''; G.chapter = SKY_CHAPTER;
   HUD.classList.remove('on'); TOUCH.classList.remove('on'); PAUSEBTN.classList.remove('on'); hideOverlay();
@@ -528,11 +528,23 @@ function skyUpdateFx(dt){
   }
 }
 
+/* the two upgrades she had when the Grey Escort went down (Sky.ckptPerks, kept in the save as skyCkptPerks), given back when she starts again from wave 441;
+   with none known (an old save, or a chase started there by hand) she gets Oiled Breeches and Twin Barrels, as before */
+function skyCkptPerks(pk){
+  let ok = {}, n = 0;
+  if (pk && typeof pk === 'object') SKY_PERKS.forEach(function(p){ const c = Math.min(pk[p.id] | 0, p.max || 2); if (c > 0){ ok[p.id] = c; n += c; } });
+  if (!n || n > 2){ ok = { rapid: 1, twin: 1 }; }
+  Sky.perks = Object.assign({}, ok); Sky.ckptPerks = Object.assign({}, ok);
+  if (ok.plate){ Sky.max += 25 * ok.plate; Sky.hull = Sky.max; }                            /* (Field Patch mended the hull then; it is whole now anyway) */
+}
 /* ---- between the waves, shot down, paused, finished ---- */
 function skyWaveDone(){
   Sky.shots.length = 0; Sky.eb.length = 0;
   if (Sky.mode === 'chapter' && Save.data && Sky.wave > (Save.data.skyBestWave | 0)){ Save.data.skyBestWave = Sky.wave; Save.write(); }
-  if (Sky.wave === 5) Sky.ckpt = 6;
+  if (Sky.wave === 5){                                                                      /* the Grey Escort is down: the checkpoint, with her two upgrades, kept in the save too */
+    Sky.ckpt = 6; Sky.ckptPerks = Object.assign({}, Sky.perks);
+    if (Sky.mode === 'chapter' && Save.data){ Save.data.skyCkpt = 6; Save.data.skyCkptPerks = Object.assign({}, Sky.perks); Save.write(); }
+  }
   if (Sky.wave >= SKY_WAVES){ skyFinish(); return; }
   if (Sky.wave % 2 === 0) skyPerkPick(); else skyWave(Sky.wave + 1);
 }
@@ -570,7 +582,16 @@ function skyPause(){
 }
 function skyResume(){ if (Sky.hold !== 'pause') return; Sky.hold = ''; G.subScreen = ''; hideOverlay(); Sky.keysWas = {}; }
 function skyQuit(){ if (Sky.hold !== 'down') skyPayKills(); Sky.on = false; Sky.hold = ''; G.subScreen = ''; hideOverlay(); showMenu(); }
-function skyRetry(){ const w = Sky.ckpt, m = Sky.mode; hideOverlay(); skyStart(w, m); }
+function skyRetry(){ const w = Sky.ckpt, m = Sky.mode, pk = Sky.ckptPerks; hideOverlay(); skyStart(w, m, pk); }
+function skyCkptSaved(){ return !!(Save.data && Save.data.skyCkpt === 6); }
+/* the menu button, once the Grey Escort has been downed: from the start, or from wave 441 with the upgrades she had */
+function skyStartAsk(){
+  G.subScreen = 'skystart';
+  setOverlay('<div class="panel slab" style="max-width:480px"><h2 class="head">The Air Chase</h2><p class="sub">The Grey Escort is already down. Start the chase from the beginning, or after it?</p><div class="menucol" style="width:100%">' +
+    '<button class="btn" data-a="sky-from-start">From wave ' + skyWaveNo(1) + '<small>The opening film, then the whole chase</small></button>' +
+    '<button class="btn" data-a="sky-from-ckpt">From wave ' + skyWaveNo(6) + '<small>After the Grey Escort, with the two upgrades she had</small></button>' +
+    '<button class="btn ghost" data-a="menu">Back</button></div></div>');
+}
 /* the last wave: the White Bird is in the sea. The save, the film, then the minigame and the results */
 function skyFinish(){
   const paid = skyPayKills(), d = Save.data || {}, first = !d.chapter19Complete, gm = (Sky.st && Sky.st.goldMul) || 1;
@@ -657,9 +678,6 @@ function skyDrawAim(ctx){
 function skyDrawEnemy(ctx, e){
   const d = e.def || ETYPES_SKY[e.type], s = skyS();
   if (!d) return;
-  if (e.k === 'white' && e.ram && e.ram.t < 0.9){                                          /* the lane the White Bird is about to come down */
-    ctx.fillStyle = 'rgba(255,70,50,' + (0.12 + 0.14 * Math.abs(Math.sin(Sky.t * 16))).toFixed(3) + ')'; ctx.fillRect(e.ram.x - e.r * 0.8, 0, e.r * 1.6, G.H);
-  }
   if (!e.sea){ ctx.fillStyle = 'rgba(8,16,28,.25)'; ctx.beginPath(); ctx.ellipse(e.x + e.r * 0.5, e.y + e.r * 0.8, e.r * 0.9, e.r * 0.5, 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang); if (e.fall > 0) ctx.globalAlpha = clamp(e.fall / 0.7, 0, 1); else if (e.far) ctx.globalAlpha = 0.6;
   const hf = e.flash > 0 ? 0.85 : 0, body = hf ? blendHex(d.color, '#FFFFFF', hf) : d.color, dk = hf ? blendHex(d.dark, '#FFFFFF', hf * 0.7) : d.dark;
@@ -671,12 +689,23 @@ function skyDrawEnemy(ctx, e){
     fillCircle(ctx, e.x, e.y, R, 'rgba(120,220,255,' + a.toFixed(3) + ')'); ringPath(ctx, e.x, e.y, R, 2 * s, '#9EE8FF', 0.55 + (e.hitT > 0 ? 0.4 : 0));
     ctx.strokeStyle = 'rgba(158,232,255,.3)'; ctx.lineWidth = 1.2 * s; ctx.beginPath(); for (let k = 0; k < 6; k++){ const b = k * TAU / 6 + Sky.t * 0.5; ctx.moveTo(e.x + Math.cos(b) * R * 0.5, e.y + Math.sin(b) * R * 0.5); ctx.lineTo(e.x + Math.cos(b) * R, e.y + Math.sin(b) * R); } ctx.stroke();
   }
-  if (e.k === 'laser' && (e.charge > 0 || e.beam > 0)){                                    /* the laser's warning line, then its beam */
-    const bx = e.x, by = e.y + e.r * 0.6;
-    if (e.beam > 0){ ctx.fillStyle = 'rgba(255,90,70,.35)'; ctx.fillRect(bx - 16 * s, by, 32 * s, G.H); ctx.fillStyle = 'rgba(255,230,220,.9)'; ctx.fillRect(bx - 5 * s, by, 10 * s, G.H); }
-    else { ctx.strokeStyle = 'rgba(255,80,60,' + (0.3 + 0.4 * Math.abs(Math.sin(Sky.t * 18))).toFixed(2) + ')'; ctx.lineWidth = 1.5 * s; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, G.H); ctx.stroke(); }
-  }
   if (!e.boss && e.hp < e.maxHp && !e.fall && e.k !== 'gnat' && e.k !== 'missile'){ const w = e.r * 1.6; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(e.x - w / 2, e.y - e.r - 10 * s, w, 4 * s); ctx.fillStyle = '#9FBF52'; ctx.fillRect(e.x - w / 2, e.y - e.r - 10 * s, w * clamp(e.hp / e.maxHp, 0, 1), 4 * s); }
+}
+/* the warnings: a Laser Drone's red line and then its beam, and the lane the White Bird is about to come down. Their own tier, over the weather
+   (rain, the cloud bank, fog) and under the interface, so a warning is never lost in a squall */
+function skyDrawWarn(ctx){
+  const s = skyS();
+  Sky.en.forEach(function(e){
+    if (e.dead) return;
+    if (e.k === 'white' && e.ram && e.ram.t < 0.9){
+      ctx.fillStyle = 'rgba(255,70,50,' + (0.12 + 0.14 * Math.abs(Math.sin(Sky.t * 16))).toFixed(3) + ')'; ctx.fillRect(e.ram.x - e.r * 0.8, 0, e.r * 1.6, G.H);
+    }
+    if (e.k === 'laser' && (e.charge > 0 || e.beam > 0)){
+      const bx = e.x, by = e.y + e.r * 0.6;
+      if (e.beam > 0){ ctx.fillStyle = 'rgba(255,90,70,.35)'; ctx.fillRect(bx - 16 * s, by, 32 * s, G.H); ctx.fillStyle = 'rgba(255,230,220,.9)'; ctx.fillRect(bx - 5 * s, by, 10 * s, G.H); }
+      else { ctx.strokeStyle = 'rgba(255,80,60,' + (0.45 + 0.45 * Math.abs(Math.sin(Sky.t * 18))).toFixed(2) + ')'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, G.H); ctx.stroke(); }
+    }
+  });
 }
 /* the sea stacks of the Needles and the cargo ship's cranes, from above: each throws a long shadow, and stands as high as she flies */
 function skyDrawHaz(ctx){
@@ -747,7 +776,7 @@ function skyDrawHud(ctx){
   miniText(ctx, Math.ceil(Sky.hull) + ' / ' + Sky.max, x0 + bw / 2, 27 + bh * 0.82, 12.5, '#FFFFFF');
   const ready = Sky.charge >= 1 && !(Sky.all > 0), pulse = 0.6 + 0.4 * Math.abs(Math.sin(Sky.t * 6)), cy = 27 + bh + 5, cw = bw * 0.55;      /* the broadside, a thin bar under the hull */
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x0, cy, cw, 7); ctx.fillStyle = Sky.all > 0 ? '#FFFFFF' : ready ? 'rgba(255,226,122,' + pulse.toFixed(2) + ')' : '#C89A3A'; ctx.fillRect(x0, cy, cw * (Sky.all > 0 ? clamp(Sky.all / SKY_TUNE.allT, 0, 1) : Sky.charge), 7);
-  miniText(ctx, Sky.all > 0 ? 'ALL GUNS' : ready ? (Input.hasTouch ? 'BROADSIDE: tap ALL' : keyName(keyOf('kick')) + ': BROADSIDE') : 'Broadside', x0 + cw + 8, cy + 8, 12, ready || Sky.all > 0 ? '#FFE27A' : 'rgba(255,246,224,.7)', 'left');
+  miniText(ctx, Sky.all > 0 ? 'ALL GUNS' : ready ? (Input.hasTouch ? 'BROADSIDE: tap ALL' : Input.padUsed ? 'A: BROADSIDE' : keyName(keyOf('kick')) + ': BROADSIDE') : 'Broadside', x0 + cw + 8, cy + 8, 12, ready || Sky.all > 0 ? '#FFE27A' : 'rgba(255,246,224,.7)', 'left');
   const notes = []; if (Sky.slowT > 0) notes.push(['Tangled in a net!', '#E8D8A0']); if (Sky.wardUp) notes.push(['Deflector up', '#9EE8FF']);
   notes.forEach(function(nt, i){ miniText(ctx, nt[0], x0, cy + 28 + i * 18, 14, nt[1], 'left'); });
   /* the chapter and the wave: beside the hull on a wide screen, under it on a narrow one */
@@ -776,14 +805,14 @@ function skyDrawHud(ctx){
       miniText(ctx, lab[b.id], b.x, b.y + b.r * 0.3, b.id === 'aim' || b.id === 'all' ? b.r * 0.55 : b.r * 0.8, '#FFF6E0');
     });
   } else {
-    const names = { left: 'Left door', nose: 'Nose', right: 'Right door' }, keys = { left: 'skyLeft', nose: 'skyNose', right: 'skyRight' };
+    const names = { left: 'Left door', nose: 'Nose', right: 'Right door' }, keys = { left: 'skyLeft', nose: 'skyNose', right: 'skyRight' }, pad = !!Input.padUsed, padKeys = { left: 'X', nose: 'Y', right: 'B' };
     SKY_GUNS.forEach(function(g, i){
       const x = W / 2 + (i - 1) * 150 * s, y = H - 30 * s, on = g === Sky.gun, h = Sky.heat[g];
       ctx.fillStyle = on ? 'rgba(232,194,74,.5)' : 'rgba(10,14,20,.45)'; ctx.fillRect(x - 66 * s, y - 20 * s, 132 * s, 30 * s);
-      miniText(ctx, keyName(keyOf(keys[g])) + '  ' + names[g], x, y, 14 * s, on ? '#FFFFFF' : '#D8D0C0');
+      miniText(ctx, (pad ? padKeys[g] : keyName(keyOf(keys[g]))) + '  ' + names[g], x, y, 14 * s, on ? '#FFFFFF' : '#D8D0C0');
       ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - 66 * s, y + 12 * s, 132 * s, 5 * s); ctx.fillStyle = hotCol(h); ctx.fillRect(x - 66 * s, y + 12 * s, 132 * s * h, 5 * s);      /* its heat */
     });
-    miniText(ctx, keyName(keyOf('skyNext')) + ' or the wheel: next gun   ' + keyName(keyOf('skyAim')) + ': aiming line ' + (skyAimOn() ? 'on' : 'off') + '   Esc: pause', W / 2, H - 58 * s, 12 * s, 'rgba(255,246,224,.75)');
+    miniText(ctx, pad ? 'LB / RB: a gun along   Back: aiming line ' + (skyAimOn() ? 'on' : 'off') + '   Start: pause' : keyName(keyOf('skyNext')) + ' or the wheel: next gun   ' + keyName(keyOf('skyAim')) + ': aiming line ' + (skyAimOn() ? 'on' : 'off') + '   Esc: pause', W / 2, H - 58 * s, 12 * s, 'rgba(255,246,224,.75)');
   }
   if (Sky.low && Sky.ws === 'fight' && Sky.banner < 6) miniText(ctx, 'Steer through the gaps. The rocks stop shots, hers too.', W / 2, H * 0.36 + 62 * s, 15 * s, '#FFE6A0');
 }
@@ -802,6 +831,7 @@ function skyRender(ctx){
   skyDrawFx(ctx);                                                                           /* explosions, smoke, splashes */
   Sky.objs.forEach(function(o){ if (o.k === 'fog'){ for (let k = 0; k < 4; k++){ const fx = o.x + Math.cos(o.seed + k * 1.7) * o.r * 1.4 * s, fy = o.y + Math.sin(o.seed + k) * o.r * 0.6 * s, R = o.r * 1.8 * s, gr = ctx.createRadialGradient(fx, fy, 0, fx, fy, R); gr.addColorStop(0, 'rgba(240,236,232,.2)'); gr.addColorStop(1, 'rgba(240,236,232,0)'); ctx.fillStyle = gr; ctx.fillRect(fx - R, fy - R, R * 2, R * 2); } } });      /* low fog, over everything */
   skyDrawOver(ctx);                                                                         /* the weather, the cloud above her, LAB-1's searchlight */
+  skyDrawWarn(ctx);                                                                         /* the lasers' red lines and the White Bird's lane, over the weather */
   const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(40,10,20,.35)'); ctx.fillStyle = v; ctx.fillRect(-20, -20, W + 40, H + 40);
   ctx.restore();
   if (Sky.beat){                                                                            /* a film moment: bars top and bottom, and a line */
@@ -834,10 +864,42 @@ function skyRender(ctx){
     e.preventDefault(); e.stopPropagation();
     if (id === 'aim') skyToggleAim(); else if (id === 'pause') skyPause(); else if (id === 'all') skyBroadside(); else skyGoGun(id);
   }, true);
+  let wheelT = -1;
   window.addEventListener('wheel', function(e){                                                /* the mouse wheel: one gun along, left door / nose / right door */
     if (!(Sky.on && G.state === 'sky') || Sky.hold || !e.deltaY) return;
-    skyGoGun(SKY_GUNS[clamp(SKY_GUNS.indexOf(Sky.gun) + (e.deltaY > 0 ? 1 : -1), 0, 2)]);
+    if (wheelT >= 0 && Sky.t >= wheelT && Sky.t - wheelT < 0.25) return;                      /* a trackpad swipe sends dozens of these: one gun along, then a quarter of a second's rest */
+    const was = Sky.gun; skyGoGun(SKY_GUNS[clamp(SKY_GUNS.indexOf(Sky.gun) + (e.deltaY > 0 ? 1 : -1), 0, 2)]);
+    if (Sky.gun !== was) wheelT = Sky.t;
   }, { passive: true });
+  /* away from the window (another window, another tab): the chase pauses, as a run does, under the same setting */
+  const away = function(){ if (Settings.autoPause && Sky.on && G.state === 'sky' && !Sky.hold) skyPause(); };
+  window.addEventListener('blur', away);
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) away(); });
+  /* a controller: the stick steers (in skyStep); X, Y and B are the left door, the nose and the right door, LB and RB a gun along, A or RT the broadside,
+     Back the aiming line, Start pauses and carries on. Over a menu (an upgrade pick, the pause) the pad's usual menu keys work as everywhere else */
+  if (typeof Pad !== 'undefined' && Pad.poll){
+    const pp = Pad.poll; let was = null;
+    Pad.poll = function(){
+      const held = Sky.hold, r = pp.apply(this, arguments);
+      if (!(Sky.on && G.state === 'sky') || !navigator.getGamepads){ was = null; return r; }
+      let gp = null; const gps = navigator.getGamepads();
+      for (let i = 0; i < gps.length; i++){ if (gps[i] && gps[i].connected){ gp = gps[i]; break; } }
+      if (!gp){ was = null; return r; }
+      const now = gp.buttons.map(function(x){ return !!(x && (x.pressed || x.value > 0.5)); }), edge = function(i){ return now[i] && !was[i]; };
+      if (!was){ was = now; return r; }                                                       /* just come into the sky (Start or A skipping the film): nothing held counts yet */
+      if (held === 'pause'){ if (edge(9)) skyResume(); }
+      else if (!held && !Sky.hold){
+        if (edge(9)) skyPause();
+        else {
+          if (edge(2)) skyGoGun('left'); if (edge(3)) skyGoGun('nose'); if (edge(1)) skyGoGun('right');
+          if (edge(4)) skyGoGun(SKY_GUNS[Math.max(0, SKY_GUNS.indexOf(Sky.gun) - 1)]); if (edge(5)) skyGoGun(SKY_GUNS[Math.min(2, SKY_GUNS.indexOf(Sky.gun) + 1)]);
+          if (edge(0) || edge(7)) skyBroadside(); if (edge(8)) skyToggleAim();
+        }
+      }
+      was = now;
+      return r;
+    };
+  }
   window.addEventListener('pointerup', function(){ Sky.ptrBtn = false; }, true);
   const ha = handleAction;
   handleAction = function(a){
@@ -847,7 +909,9 @@ function skyRender(ctx){
       if (a === 'sky-quit'){ SFX.click(); skyQuit(); return; }
       if (a === 'sky-retry'){ SFX.click(); skyRetry(); return; }
       if (a === 'sky-done'){ SFX.click(); hideOverlay(); showMenu(); return; }
-      if (a === 'play' + SKY_CHAPTER){ SFX.click(); tryFullscreen(); startCutscene(function(){ skyStart(1); }, false, 'skyin'); return; }
+      if (a === 'play' + SKY_CHAPTER){ SFX.click(); if (skyCkptSaved()){ skyStartAsk(); return; } tryFullscreen(); startCutscene(function(){ skyStart(1); }, false, 'skyin'); return; }
+      if (a === 'sky-from-start'){ SFX.click(); G.subScreen = ''; tryFullscreen(); startCutscene(function(){ skyStart(1); }, false, 'skyin'); return; }
+      if (a === 'sky-from-ckpt'){ SFX.click(); tryFullscreen(); skyStart(6, 'chapter', Save.data && Save.data.skyCkptPerks); return; }
     }
     return ha.apply(this, arguments);
   };
