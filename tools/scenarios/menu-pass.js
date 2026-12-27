@@ -36,7 +36,10 @@ try {
     GR.handleAction('mg-books'); out.oneOpen = inner().join() === 'bestiary,wardrobe,ach-open' && $$('.mgroup.open').length === 1;
     showMenu(); out.staysOpen = inner().length === 3;                                                            /* the menu is drawn again often (a chapter arrow, a page closed) */
     if (wide) out.fitsOpenNew = offScreen().length === 0 ? true : offScreen();
-    GR.handleAction('mg-books'); out.shuts = inner().length === 0;
+    out.groupSaved = Save.data.menuGroup === 'books';                                                           /* the last open group opens again on the next visit */
+    GR.handleAction('mg-books'); out.shuts = inner().length === 0 && Save.data.menuGroup === '';
+    GR.handleAction('mg-places'); out.backShuts = Nav.back() === true && inner().length === 0 && Save.data.menuGroup === '' && G.state === 'menu';     /* Back (Escape, pad B) shuts an open group first */
+    out.dotButtons = $$('.menu2 .chdots .chdot').every(function(d){ return d.tagName === 'BUTTON'; }) && Nav.list().indexOf($('.menu2 .chdot')) >= 0;   /* keys and a pad reach the dots */
     out.icons = $$('.menu2 .mside .btn[data-a], .mtop .mutil').every(function(b){ return !MENU_ICONS[b.getAttribute('data-a')] || !!b.querySelector('.mbi svg'); });
     var nl = $$('.mside.l .mgbtn').length, nr = $$('.mside.r .mgbtn').length; out.balancedNew = nl === 2 && nr === 2; out.cols = [nl, nr];
     out.noZeros = $$('.menu2 .mside .btn small').every(function(s){ return !/^0 (of|gold)\b/.test(s.textContent.trim()); });
@@ -49,7 +52,7 @@ try {
     if (wide) out.fitsNew = offScreen().length === 0 ? true : offScreen();
     out.worldNew = G.biome === 'savanna';
     GR.handleAction('ch-go-4'); out.dotGoesLocked = menuChapter() === 4 && G.biome === 'savanna' && !$('.chstart[disabled]');     /* a locked chapter can be looked at, and is not shown off behind the menu */
-    out.lockedLook = $('.chpic').classList.contains('sil') && $('.chdesc').textContent === MENU_TEASE[3] && $('.chdesc').textContent !== CHAPTER_INFO[3].desc && /Locked/.test($('.chlock').textContent);
+    out.lockedLook = $('.chpic').classList.contains('sil') && $('.chdesc').textContent === menuTease(4) && menuTease(4) === CHAPTER_INFO[3].tease && $('.chdesc').textContent !== CHAPTER_INFO[3].desc && /Locked/.test($('.chlock').textContent);
     var nb = $('[data-a="ch-need"]'); out.needButton = !!nb && /Go to Chapter 1/.test(nb.textContent) && /on the way to Chapter 4/.test(nb.textContent);
     GR.handleAction('ch-go-2'); out.needNext = /Go to Chapter 1/.test($('[data-a="ch-need"]').textContent) && /Clear it to open Chapter 2/.test($('[data-a="ch-need"]').textContent);
     GR.handleAction('ch-need'); out.needGoes = menuChapter() === 1 && !$('[data-a="ch-need"]') && !!$('[data-a="play"]') && !$('.chpic').classList.contains('sil') && $('.chdesc').textContent === CHAPTER_INFO[0].desc;
@@ -81,7 +84,7 @@ try {
     /* 4. the latest chapter button starts it */
     setMenuChapter(1); showMenu(); GR.handleAction('ch-latest');
     out.latestStarts = menuChapter() === far && G.state !== 'menu';
-    var need = ['kept', 'strip', 'utilNames', 'groups', 'closed', 'opens', 'oneOpen', 'staysOpen', 'shuts', 'icons', 'balancedNew', 'noZeros', 'invite', 'noLatestNew', 'dots', 'keyNew', 'htmlSame', 'worldNew', 'dotGoesLocked', 'lockedLook', 'needButton', 'needNext', 'needGoes', 'slideFwd', 'slideBack', 'noSlide', 'wallet', 'goldKept', 'done', 'latest', 'dotGoes', 'latestHidden', 'worldRuns', 'notesClear', 'notesApart', 'latestStarts'].concat(wide ? ['fitsNew', 'fitsOpenNew', 'fitsFull', 'fitsOpenFull', 'fitsLong'] : []);
+    var need = ['kept', 'strip', 'utilNames', 'groups', 'closed', 'opens', 'oneOpen', 'staysOpen', 'groupSaved', 'shuts', 'backShuts', 'dotButtons', 'icons', 'balancedNew', 'noZeros', 'invite', 'noLatestNew', 'dots', 'keyNew', 'htmlSame', 'worldNew', 'dotGoesLocked', 'lockedLook', 'needButton', 'needNext', 'needGoes', 'slideFwd', 'slideBack', 'noSlide', 'wallet', 'goldKept', 'done', 'latest', 'dotGoes', 'latestHidden', 'worldRuns', 'notesClear', 'notesApart', 'latestStarts'].concat(wide ? ['fitsNew', 'fitsOpenNew', 'fitsFull', 'fitsOpenFull', 'fitsLong'] : []);
     out.pass = out.errs.length === 0 && need.every(function(k){ return out[k] === true; });
     out.failed = need.filter(function(k){ return out[k] !== true; });
     QA.done(out);

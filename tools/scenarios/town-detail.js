@@ -53,6 +53,8 @@
     drawn = 0; Town.x = 300; townDynamic(hold, TOWN_DIST.square, 66, 0); var away = drawn;
     townDynamic(hold, TOWN_DIST.square, 74, 0); townDynamic(hold, TOWN_DIST.square, 80, 0); check('birdsBack', Town._birds.square0.up < 0 && away < 8);
     drawn = 0; townDynamic(hold, TOWN_DIST.square, 90, 0.9); check('birdsRoost', drawn === 0);
+    var alphas = []; townBird = function(c){ alphas.push(c.globalAlpha); }; Town._birds = {}; Town.x = 300; hold.globalAlpha = 1;          /* at dusk they fade, not blink out */
+    townDynamic(hold, TOWN_DIST.square, 100, 0.5); check('birdsFade', alphas.length >= 3 && alphas.every(function(v){ return v > 0.1 && v < 0.6; }) && hold.globalAlpha === 1);
     townBird = tb;
     /* ---- a cat asleep in the bakery ---- */
     var cats = 0, tc = townCat; townCat = function(){ cats++; return tc.apply(this, arguments); };
